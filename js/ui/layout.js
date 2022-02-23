@@ -759,7 +759,7 @@ export const LayoutManager = GObject.registerClass({
 
             global.window_group.set_clip(monitor.x, monitor.y, monitor.width, monitor.height);
 
-            await this._updateBackgrounds();
+            this._updateBackgrounds();
         }
 
         // Hack: Work around grab issue when testing greeter UI in nested
