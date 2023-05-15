@@ -518,33 +518,46 @@ export const LayoutManager = GObject.registerClass({
         }
     }
 
-    _waitLoaded(bgManager) {
-        return new Promise(resolve => {
+    async _updateBackgrounds() {
+        this._bgLoadCancellable?.cancel();
+        this._bgLoadCancellable = null;
+
+        this._bgManagers.forEach(bgManager => bgManager.destroy());
+        this._bgManagers = [];
+
+        if (Main.sessionMode.isGreeter)
+            return;
+
+        const cancellable = new Gio.Cancellable();
+        const cancellableIDs = [];
+        this._bgLoadCancellable = cancellable;
+
+        const waitLoaded = bgManager => new Promise((resolve, reject) => {
             const id = bgManager.connect('loaded', () => {
                 bgManager.disconnect(id);
                 resolve();
             });
+
+            cancellableIDs.push(cancellable.connect(() =>
+                reject(new GLib.Error(Gio.IOErrorEnum,
+                    Gio.IOErrorEnum.CANCELLED, 'Loading was cancelled'))));
         });
-    }
 
-    _updateBackgrounds() {
-        for (let i = 0; i < this._bgManagers.length; i++)
-            this._bgManagers[i].destroy();
+        try {
+            const waitLoadedPromises = [];
+            this.monitors.forEach(monitor => {
+                const bgManager = this._createBackgroundManager(monitor.index);
+                this._bgManagers.push(bgManager);
+                waitLoadedPromises.push(waitLoaded(bgManager));
 
-        this._bgManagers = [];
+                if (monitor.index !== this.primaryIndex && this._startingUp)
+                    bgManager.backgroundActor.hide();
+            });
 
-        if (Main.sessionMode.isGreeter)
-            return Promise.resolve();
-
-        for (let i = 0; i < this.monitors.length; i++) {
-            const bgManager = this._createBackgroundManager(i);
-            this._bgManagers.push(bgManager);
-
-            if (i !== this.primaryIndex && this._startingUp)
-                bgManager.backgroundActor.hide();
+            await Promise.all(waitLoadedPromises);
+        } finally {
+            cancellableIDs.forEach(id => cancellable.disconnect(id));
         }
-
-        return Promise.all(this._bgManagers.map(this._waitLoaded));
     }
 
     _updateKeyboardBox() {
@@ -603,7 +616,10 @@ export const LayoutManager = GObject.registerClass({
         this._updateMonitors();
         this._updateBoxes();
         this._updateHotCorners();
-        this._updateBackgrounds().catch(logError);
+        this._updateBackgrounds().catch(e => {
+            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                logError(e);
+        });
         this._updateFullscreen();
         this._updateVisibility();
         this._queueUpdateRegions();
@@ -752,7 +768,7 @@ export const LayoutManager = GObject.registerClass({
 
             global.window_group.set_clip(monitor.x, monitor.y, monitor.width, monitor.height);
 
-            await this._updateBackgrounds();
+            await this._updateBackgrounds()
         }
 
         // Hack: Work around grab issue when testing greeter UI in nested
