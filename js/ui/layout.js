@@ -603,7 +603,7 @@ export const LayoutManager = GObject.registerClass({
         this._updateMonitors();
         this._updateBoxes();
         this._updateHotCorners();
-        this._updateBackgrounds();
+        this._updateBackgrounds().catch(logError);
         this._updateFullscreen();
         this._updateVisibility();
         this._queueUpdateRegions();
@@ -763,6 +763,8 @@ export const LayoutManager = GObject.registerClass({
 
         try {
             await this._startupAnimation();
+        } catch (e) {
+            logError(e, 'Error during startup animation');
         } finally {
             this._startupAnimationComplete();
         }
