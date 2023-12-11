@@ -297,6 +297,10 @@ export const ExtensionManager = GObject.registerClass({
             'failed', null, null,
             GObject.ParamFlags.READABLE,
             false),
+        'automatic-updates': GObject.ParamSpec.boolean(
+            'automatic-updates', null, null,
+            GObject.ParamFlags.READWRITE,
+            true),
     },
     Signals: {
         'extensions-loaded': {},
@@ -323,6 +327,9 @@ export const ExtensionManager = GObject.registerClass({
             const enabledChanged = !!properties.lookup_value('UserExtensionsEnabled', null);
             if (enabledChanged)
                 this.notify('user-extensions-enabled');
+            const updatesChanged = !!properties.lookup_value('AutomaticUpdates', null);
+            if (updatesChanged)
+                this.notify('automatic-updates');
         });
         this._shellProxy.connectSignal(
             'ExtensionStateChanged', this._onExtensionStateChanged.bind(this));
@@ -340,6 +347,14 @@ export const ExtensionManager = GObject.registerClass({
 
     set userExtensionsEnabled(enabled) {
         this._shellProxy.UserExtensionsEnabled = enabled;
+    }
+
+    get automaticUpdates() {
+        return this._shellProxy.AutomaticUpdates ?? false;
+    }
+
+    set automaticUpdates(enabled) {
+        this._shellProxy.AutomaticUpdates = enabled;
     }
 
     get nUpdates() {

@@ -27,7 +27,8 @@ class Application extends Adw.Application {
     }
 
     vfunc_activate() {
-        this._extensionManager.checkForUpdates();
+        if (this._extensionManager.automaticUpdates)
+            this._extensionManager.checkForUpdates();
 
         if (!this._window)
             this._window = new ExtensionsWindow({application: this});
