@@ -60,6 +60,13 @@
         load all extensions regardless of the versions they claim to support.
       </description>
     </key>
+    <key name="automatic-extension-updates" type="b">
+      <default>true</default>
+      <summary>Automatic extension updates</summary>
+      <description>
+        Enable automatic extension updates.
+      </description>
+    </key>
     <key name="favorite-apps" type="as">
       <default>
         @DASH_APPS@
