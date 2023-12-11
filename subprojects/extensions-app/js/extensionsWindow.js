@@ -45,6 +45,9 @@ export const ExtensionsWindow = GObject.registerClass({
 
         this.add_action_entries(
             [{
+                name: 'check-updates',
+                activate: () => this._requestUpdatesCheck(),
+            }, {
                 name: 'show-about',
                 activate: () => this._showAbout(),
             }, {
@@ -137,6 +140,11 @@ export const ExtensionsWindow = GObject.registerClass({
 
         const {extensionManager} = this.application;
         extensionManager.openExtensionPrefs(extension.uuid, this._exportedHandle);
+    }
+
+    _requestUpdatesCheck() {
+        const {extensionManager} = this.application;
+        extensionManager.checkForUpdates();
     }
 
     _showAbout() {
