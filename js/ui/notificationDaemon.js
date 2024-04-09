@@ -195,15 +195,18 @@ class FdoNotificationDaemon {
 
         const gicon = this._imageForNotificationData(hints);
 
-        const soundFile = 'sound-file' in hints
-            ? Gio.File.new_for_path(hints['sound-file']) : null;
+        let sound;
+        if ('sound-file' in hints)
+            sound = MessageTray.Sound.newForFile(Gio.File.new_for_path(hints['sound-file']));
+        else if ('sound-name' in hints)
+            sound = MessageTray.Sound.newForName(hints['sound-name']);
 
         notification.set({
             title: summary,
             body,
             gicon,
             useBodyMarkup: true,
-            sound: new MessageTray.Sound(soundFile, hints['sound-name']),
+            sound,
             acknowledged: false,
         });
         notification.clearActions();
@@ -421,6 +424,7 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
             urgent,
             priority,
             buttons,
+            sound,
             'default-action': defaultAction,
             'default-action-target': defaultActionTarget,
             'display-hint': displayHint,
@@ -435,6 +439,7 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
             body: markupBody?.unpack() ?? body?.unpack() ?? null,
             useBodyMarkup: !!markupBody,
             gicon,
+            sound,
             datetime: time
                 ? GLib.DateTime.new_from_unix_local(time.unpack()) : null,
             urgency,
@@ -476,6 +481,8 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
 
         // FIXME: serialize icon
         delete notification.icon;
+        // FIXME: serialize sound
+        delete notification.sound;
         this._serialized = GLib.Variant.new('a{sv}', notification);
         this._defaultAction = defaultAction?.unpack();
         this._defaultActionTarget = defaultActionTarget;
@@ -694,6 +701,24 @@ class GtkNotificationDaemon {
         return Gio.icon_deserialize(icon);
     }
 
+    _parseSound(sound, unixFdList) {
+        if (!sound || sound === 'silent')
+            return null;
+
+        if (sound === 'default')
+            return Sound.newForName('message');
+
+        if ('file-descriptor' in sound && unixFdList instanceof Gio.UnixFDList) {
+            const fd = unixFdList.get(sound['file-descriptor']);
+            if (fd > -1) {
+                const file = Shell.util_create_file_from_fd(fd);
+                return MessageTray.Sound.newForFile(file);
+            }
+        }
+
+        return null;
+    }
+
     AddNotificationAsync(params, invocation, unixFDList) {
         let [appId, notificationId, notificationSerialized] = params;
 
@@ -717,6 +742,9 @@ class GtkNotificationDaemon {
 
         const icon = this._parseIcon(notificationSerialized['icon']?.deepUnpack(), unixFDList);
         notificationSerialized['icon'] = icon;
+
+        const sound = this._parseSound(notificationSerialized['sound']?.deepUnpack(), unixFDList);
+        notificationSerialized['sound'] = sound;
 
         if (showAsNew || !oldNotification) {
             const notification = new GtkNotificationDaemonNotification(

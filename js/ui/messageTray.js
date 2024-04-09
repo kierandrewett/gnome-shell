@@ -330,11 +330,16 @@ export const NotificationApplicationPolicy = GObject.registerClass({
 
 export const Sound = GObject.registerClass(
 class Sound extends GObject.Object {
-    constructor(file, themedName) {
-        super();
+    static newForFile(file) {
+        const sound = new Sound();
+        sound._soundFile = file;
+        return sound;
+    }
 
-        this._soundFile = file;
-        this._soundName = themedName;
+    static newForName(name) {
+        const sound = new Sound();
+        sound._soundName = name;
+        return sound;
     }
 
     play() {
