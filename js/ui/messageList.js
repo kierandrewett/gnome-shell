@@ -440,6 +440,10 @@ export const Message = GObject.registerClass({
             'datetime', null, null,
             GObject.ParamFlags.READWRITE,
             GLib.DateTime),
+        'can-close': GObject.ParamSpec.boolean(
+            'can-close', null, null,
+            GObject.ParamFlags.READWRITE,
+            false),
     },
     Signals: {
         'close': {
@@ -523,7 +527,8 @@ export const Message = GObject.registerClass({
         contentBox.add_child(this._bodyBin);
 
         this._header.closeButton.connect('clicked', this.close.bind(this));
-        this._header.closeButton.visible = this.canClose();
+
+        this.bind_property('can-close', this._header.closeButton, 'visible', GObject.BindingFlags.SYNC_CREATE);
 
         this._header.expandButton.connect('clicked', () => {
             if (this.expanded)
@@ -669,17 +674,13 @@ export const Message = GObject.registerClass({
         this.emit('unexpanded');
     }
 
-    canClose() {
-        return false;
-    }
-
     vfunc_key_press_event(event) {
         let keysym = event.get_key_symbol();
 
         if (keysym === Clutter.KEY_Delete ||
             keysym === Clutter.KEY_KP_Delete ||
             keysym === Clutter.KEY_BackSpace) {
-            if (this.canClose()) {
+            if (this.canClose) {
                 this.close();
                 return Clutter.EVENT_STOP;
             }
@@ -719,6 +720,11 @@ class NotificationMessage extends Message {
         notification.bind_property('gicon',
             this, 'icon',
             GObject.BindingFlags.SYNC_CREATE);
+        notification.bind_property_full('display-hint',
+            this, 'can-close',
+            GObject.BindingFlags.SYNC_CREATE,
+            (bind, value) => [true, !(value & MessageTray.DisplayHint.PERSISTENT)],
+            null);
 
         this._actions = new Map();
         this.notification.actions.forEach(action => {
@@ -1505,7 +1511,7 @@ export const MessageView = GObject.registerClass({
     }
 
     get canClear() {
-        return this.messages.some(msg => msg.canClose());
+        return this.messages.some(msg => msg.canClose);
     }
 
     _onKeyFocusIn(messageActor) {
@@ -1628,7 +1634,7 @@ export const MessageView = GObject.registerClass({
     }
 
     clear() {
-        const messages = this.messages.filter(msg => msg.canClose());
+        const messages = this.messages.filter(msg => msg.canClose);
 
         // If there are few messages, letting them all zoom out looks OK
         if (messages.length < 2) {
