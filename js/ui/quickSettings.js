@@ -360,7 +360,7 @@ class QuickToggleMenu extends PopupMenu.PopupMenuBase {
             coordinate: Clutter.BindCoordinate.Y,
             source: sourceActor,
         });
-        this.constraints = constraints
+        this.constraints = constraints;
         sourceActor.bind_property('height',
             constraints, 'offset',
             GObject.BindingFlags.DEFAULT);
@@ -482,6 +482,10 @@ class QuickToggleMenu extends PopupMenu.PopupMenuBase {
             return;
 
         const {opacity} = this.box;
+        if (this._openedSubMenu) {
+            this._openedSubMenu.close(animate);
+        }
+
         const duration = animate !== PopupAnimation.NONE
             ? POPUP_ANIMATION_TIME / 2
             : 0;
@@ -516,6 +520,7 @@ class QuickToggleMenu extends PopupMenu.PopupMenuBase {
     _setOpenedSubMenu(submenu) {
         this._openedSubMenu?.close(true);
         this._openedSubMenu = submenu;
+    //    this.emit('open-state-changed', true);
     }
 }
 
@@ -669,6 +674,13 @@ const QuickSettingsLayout = GObject.registerClass({
             const [rowMin, rowNat] = this._getRowHeight(row);
             minHeight += rowMin;
             natHeight += rowNat;
+            row.forEach(child => {
+                if (child.menu?.actor.visible) {
+                    const [menuMin, menuNat] = child.menu.actor.get_preferred_height(-1);
+                    minHeight += menuMin;
+                    natHeight += menuNat;
+                }
+            })
         });
 
         return [minHeight, natHeight];
@@ -709,8 +721,12 @@ const QuickSettingsLayout = GObject.registerClass({
 
             y += rowNat + this.row_spacing;
 
-            if (row.some(c => c.menu?.actor.visible))
-                y += overlayHeight;
+            row.forEach(child => {
+                if (child.menu?.actor.visible) {
+                    const [, menuHeight] = child.menu.actor.get_preferred_height(-1);
+                    y += menuHeight;
+                }
+            });
         });
     }
 });
@@ -725,10 +741,11 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
         this.scroller = new St.ScrollView({
             vscrollbar_policy: St.PolicyType.NEVER,
             overlay_scrollbars: false,
-        })
+        });
+        this.scroller.add_style_class_name('vfade');
         this._boxPointer.bin.set_child(this.box);
-        this._box = new St.BoxLayout({vertical: true});
-        this.box.add_child(this.scroller)
+        this._box = new St.Viewport();
+        this.box.add_child(this.scroller);
         this.scroller.set_child(this._box);
 
         this.actor._delegate = this;
@@ -750,7 +767,7 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
         });
 
         // "clone"
-        const placeholder = new Clutter.Actor({
+        this.placeholder = new Clutter.Actor({
             constraints: new Clutter.BindConstraint({
                 coordinate: Clutter.BindCoordinate.HEIGHT,
                 source: this._overlay,
@@ -759,44 +776,12 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
 
         this._grid = new St.Widget({
             style_class: 'quick-settings-grid',
-            layout_manager: new QuickSettingsLayout(placeholder, {
+            layout_manager: new QuickSettingsLayout(this.placeholder, {
                 nColumns,
             }),
         });
         this._box.add_child(this._grid);
-        this._grid.add_child(placeholder);
-
-        const yConstraint = new Clutter.BindConstraint({
-            coordinate: Clutter.BindCoordinate.Y,
-            source: this._boxPointer,
-        });
-
-        // Pick up additional spacing from any intermediate actors
-        const updateOffset = () => {
-            const laters = global.compositor.get_laters();
-            laters.add(Meta.LaterType.BEFORE_REDRAW, () => {
-                const offset = this._grid.apply_relative_transform_to_point(
-                    this._boxPointer, new Graphene.Point3D());
-                yConstraint.offset = offset.y;
-                return GLib.SOURCE_REMOVE;
-            });
-        };
-
-        this._grid.connect('notify::y', updateOffset);
-        this._box.connect('notify::y', updateOffset);
-        this._boxPointer.bin.connect('notify::y', updateOffset);
-
-        this._overlay.add_constraint(yConstraint);
-        this._overlay.add_constraint(new Clutter.BindConstraint({
-            coordinate: Clutter.BindCoordinate.X,
-            source: this._boxPointer,
-        }));
-        this._overlay.add_constraint(new Clutter.BindConstraint({
-            coordinate: Clutter.BindCoordinate.WIDTH,
-            source: this._boxPointer,
-        }));
-
-        this.actor.add_child(this._overlay);
+        this._grid.add_child(this.placeholder);
     }
 
     addItem(item, colSpan = 1) {
@@ -814,41 +799,32 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
             this._grid, item, 'column-span', colSpan);
 
         if (item.menu) {
-            this._overlay.add_child(item.menu.actor);
+            this.placeholder.add_child(item.menu.actor);
+            item.menu.actor.add_constraint(new Clutter.BindConstraint({
+                coordinate: Clutter.BindCoordinate.WIDTH,
+                source: this._grid,
+            }));
 
             item.menu.actor.connect('scroll-event', (m, event) => {
-                this.scroller.vfunc_scroll_event(event)
-                this.scroller.queue_redraw()
-                item.menu.actor.queue_redraw()
+                this.scroller.vfunc_scroll_event(event);
+            });
 
-                const scroller_position = this.scroller.get_vadjustment().get_value()
-                const source_height = item.get_height()
-
-                item.menu.constraints.offset = source_height - scroller_position
+            item.menu.actor.connect('notify::height', () => {
+                this._applyScrollbar();
             });
 
             item.menu.connect('open-state-changed', (m, isOpen) => {
                 this._setDimmed(isOpen);
                 this._activeMenu = isOpen ? item.menu : null;
-                this.apply_scrollbar();
+                this._applyScrollbar();
 
-                const scroller_position = this.scroller.get_vadjustment().get_value()
-                const source_height = item.get_height()
+                const maxHeight = this.actor.get_theme_node().get_max_height();
+                const rise = this._boxPointer.get_theme_node().get_length('-arrow-rise');
 
-                item.menu.constraints.offset = source_height - scroller_position
-
-                const max_height = this.actor.get_theme_node().get_max_height()
-
-                this._boxPointer.bin.style = `max-height: ${max_height}px;`;
-                this.scroller.style = `max-height: ${max_height}px;`;
-                this._grid.style = `max-height: ${max_height}px;`;
+                this._boxPointer.bin.style = `max-height: ${maxHeight - 2 * rise}px;`;
+                this.scroller.style = `max-height: ${maxHeight - 2 * rise}px;`;
+                this._grid.style = `max-height: ${maxHeight - 2 * rise}px;`;
             });
-
-            item.menu.connect('menu-closed', (m) => {
-                this.apply_scrollbar();
-            });
-
-            item.menu.connect()
         }
     }
 
@@ -856,17 +832,12 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
         return this._grid.get_first_child();
     }
 
-    apply_scrollbar() {
-        var menuHeight, a
-        if (this._activeMenu) {
-            [, menuHeight] = this._activeMenu.box.get_preferred_height(-1)
-        } else {
-            menuHeight = 0
-        }
-        const max_height = this.actor.get_theme_node().get_max_height()
-        const [,preferred_height] = this._boxPointer.get_preferred_height(-1);
-        const needsScrollbar =
-            (preferred_height + menuHeight > max_height) && (max_height > 0)
+    _applyScrollbar() {
+        const maxHeight = this.actor.get_theme_node().get_max_height();
+        const rise = this._boxPointer.get_theme_node().get_length('-arrow-rise');
+
+        const [, preferredHeight] = this._boxPointer.get_preferred_height(-1);
+        const needsScrollbar = (preferredHeight > maxHeight - 2 * rise) && (maxHeight > 0);
 
         this.scroller.vscrollbar_policy =
             needsScrollbar ? St.PolicyType.ALWAYS : St.PolicyType.NEVER;
@@ -874,6 +845,7 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
         if (needsScrollbar) {
             this.box.add_style_pseudo_class('scrolled');
             this._grid.add_style_pseudo_class('scrolled');
+            this.scroller.get_vscroll_bar().style = `padding: 2px;`;
         } else {
             this.box.remove_style_pseudo_class('scrolled');
             this._grid.remove_style_pseudo_class('scrolled');
@@ -884,7 +856,7 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
         this.actor.show();
         super.open(animate);
 
-        this.apply_scrollbar();
+        this._applyScrollbar();
     }
 
     close(animate) {
@@ -892,7 +864,7 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
         super.close(animate);
     }
 
-    _setDimmed(dim) {
+    _setDimmed(dim, menu) {
         const val = 127 * (1 + (dim ? 1 : 0) * DIM_BRIGHTNESS);
         const color = new Cogl.Color({
             red: val,
