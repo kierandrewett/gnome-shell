@@ -33,6 +33,7 @@ import * as BacklightStatus from './status/backlight.js';
 import * as ThunderboltStatus from './status/thunderbolt.js';
 import * as AutoRotateStatus from './status/autoRotate.js';
 import * as BackgroundAppsStatus from './status/backgroundApps.js';
+import * as FlashlightStatus from './status/flashlight.js';
 
 import {DateMenuButton} from './dateMenu.js';
 import {ATIndicator} from './status/accessibility.js';
@@ -549,6 +550,7 @@ class QuickSettings extends PanelMenu.Button {
         this._autoRotate = new AutoRotateStatus.Indicator();
         this._unsafeMode = new UnsafeModeIndicator();
         this._backgroundApps = new BackgroundAppsStatus.Indicator();
+        this._flashlight = new FlashlightStatus.Indicator();
 
         // add privacy-related indicators before any external indicators
         let pos = 0;
@@ -599,6 +601,7 @@ class QuickSettings extends PanelMenu.Button {
         this._addItemsBefore(this._backlight.quickSettingsItems, sibling);
         this._addItemsBefore(this._rfkill.quickSettingsItems, sibling);
         this._addItemsBefore(this._autoRotate.quickSettingsItems, sibling);
+        this._addItemsBefore(this._flashlight.quickSettingsItems, sibling);
         this._addItemsBefore(this._unsafeMode.quickSettingsItems, sibling);
 
         // append background apps
