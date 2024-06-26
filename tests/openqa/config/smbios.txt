@@ -1,0 +1,1 @@
+io.systemd.stub.kernel-cmdline-extra=console=ttyS0 systemd.journald.forward_to_console=1 gnome.initial-setup=0 systemd.mount-extra=/dev/vdb:/var/lib/extensions/extension
