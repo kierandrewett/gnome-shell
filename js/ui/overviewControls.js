@@ -434,7 +434,7 @@ class ControlsManager extends St.Widget {
 
             if (shouldShift){
                 if(animationsEnabled) {
-                    const shiftDownSpeedMultiplier = 2/3;
+                    const shiftDownSpeedMultiplier = 4/5;
                     const shiftDownAdvantage = 1 / (shiftDownSpeedMultiplier + 1);
                     const shiftDown = timeDiff < (SIDE_CONTROLS_ANIMATION_TIME * shiftDownAdvantage);
                     let secondShiftDelay = timeDiff;
