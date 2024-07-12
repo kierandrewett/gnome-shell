@@ -427,13 +427,38 @@ class ControlsManager extends St.Widget {
             const timeDiff = time - this._lastOverlayKeyTime;
             this._lastOverlayKeyTime = time;
 
-            const shouldShift = St.Settings.get().enable_animations
+            const animationsEnabled = St.Settings.get().enable_animations;
+            const shouldShift = animationsEnabled
                 ? transitioning && finalState > initialState
                 : Main.overview.visible && timeDiff < Overview.ANIMATION_TIME;
 
-            if (shouldShift)
-                this._shiftState(Meta.MotionDirection.UP);
-            else
+            if (shouldShift){
+                if(animationsEnabled) {
+                    const shiftDownSpeedMultiplier = 2/3;
+                    const shiftDownAdvantage = 1 / (shiftDownSpeedMultiplier + 1);
+                    const shiftDown = timeDiff < (SIDE_CONTROLS_ANIMATION_TIME * shiftDownAdvantage);
+                    let secondShiftDelay = timeDiff;
+
+                    if(shiftDown) {
+                        this._stateAdjustment.ease(ControlsState.HIDDEN, {
+                            duration: SIDE_CONTROLS_ANIMATION_TIME * shiftDownSpeedMultiplier,
+                            mode: Clutter.AnimationMode.EASE_OUT_QUAD
+                        });
+                    } else
+                        secondShiftDelay = Overview.ANIMATION_TIME - timeDiff + 100;
+                    
+                    setTimeout(() => {
+                        this._stateAdjustment.ease(ControlsState.APP_GRID, {
+                            duration: SIDE_CONTROLS_ANIMATION_TIME,
+                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                            onComplete: () => {
+                                this.dash.showAppsButton.checked = true;
+                            },
+                        });
+                    }, secondShiftDelay)
+                } else
+                    this._shiftState(Meta.MotionDirection.UP);
+            } else
                 Main.overview.toggle();
         });
 
