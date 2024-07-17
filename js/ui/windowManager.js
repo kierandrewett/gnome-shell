@@ -890,7 +890,7 @@ export class WindowManager {
         });
 
         global.display.connect('init-xserver', (display, task) => {
-            IBusManager.getIBusManager().restartDaemon(['--xim']);
+            IBusManager.getIBusManager().restartDaemon();
 
             this._startX11Services(task);
 

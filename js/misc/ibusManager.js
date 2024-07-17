@@ -120,10 +120,13 @@ class IBusManager extends Signals.EventEmitter {
         }
     }
 
-    async restartDaemon(extraArgs = []) {
-        const isSystemdService = await this._ibusSystemdServiceExists();
-        if (!isSystemdService)
-            this._spawn(['-r', ...extraArgs]);
+    restartDaemon(extraArgs = []) {
+        if (this._ibusIsSystemdService)
+            return;
+        const requiredRestartParameter = '-r';
+        const args = extraArgs.includes(requiredRestartParameter)
+            ? extraArgs : [requiredRestartParameter, ...extraArgs];
+        this._queueSpawn(args);
     }
 
     _clear() {
@@ -176,7 +179,7 @@ class IBusManager extends Signals.EventEmitter {
             await this._ibus.list_engines_async(-1, cancellable);
 
         for (let i = 0; i < enginesList.length; ++i) {
-            let name = enginesList[i].get_name();
+            const name = enginesList[i].get_name();
             this._engines.set(name, enginesList[i]);
         }
     }
