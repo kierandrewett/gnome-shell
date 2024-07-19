@@ -154,38 +154,37 @@ class IBusManager extends Signals.EventEmitter {
         this.emit('ready', false);
     }
 
-    _onConnected() {
+    async _onConnected() {
         const cancellable = new Gio.Cancellable();
         this._cancellable?.cancel();
         this._cancellable = cancellable;
-        this._initEngines(cancellable);
-        this._initPanelService(cancellable);
+        await Promise.all([
+            this._initEngines(cancellable),
+            this._initPanelService(cancellable),
+        ])
+        .then(() => {
+            this._updateReadiness();
+            this._getActiveEngineProperies(cancellable);
+        })
+        .catch(e => {
+            if (logErrorUnlessCancelled(e))
+                this._clear();
+        });
     }
 
     async _initEngines(cancellable) {
-        try {
-            const enginesList =
-                await this._ibus.list_engines_async(-1, cancellable);
-            for (let i = 0; i < enginesList.length; ++i) {
-                const name = enginesList[i].get_name();
-                this._engines.set(name, enginesList[i]);
-            }
-            this._updateReadiness();
-        } catch (e) {
-            if (logErrorUnlessCancelled(e))
-                this._clear();
+        const enginesList =
+            await this._ibus.list_engines_async(-1, cancellable);
+
+        for (let i = 0; i < enginesList.length; ++i) {
+            let name = enginesList[i].get_name();
+            this._engines.set(name, enginesList[i]);
         }
     }
 
     async _initPanelService(cancellable) {
-        try {
-            await this._ibus.request_name_async(IBus.SERVICE_PANEL,
-                IBus.BusNameFlag.REPLACE_EXISTING, -1, cancellable);
-        } catch (e) {
-            if (logErrorUnlessCancelled(e))
-                this._clear();
-            return;
-        }
+        await this._ibus.request_name_async(IBus.SERVICE_PANEL,
+            IBus.BusNameFlag.REPLACE_EXISTING, -1, cancellable);
 
         this._panelService = new IBus.PanelService({
             connection: this._ibus.get_connection(),
@@ -213,8 +212,9 @@ class IBusManager extends Signals.EventEmitter {
             this._panelService.connect('set-content-type', this._setContentType.bind(this));
         } catch {
         }
-        this._updateReadiness();
+    }
 
+    async _getActiveEngineProperies(cancellable) {
         try {
             // If an engine is already active we need to get its properties
             const engine =
