@@ -71,7 +71,7 @@ class IBusManager extends Signals.EventEmitter {
 
         this._ibus = IBus.Bus.new_async();
         this._ibus.connect('connected', this._onConnected.bind(this));
-        this._ibus.connect('disconnected', this._clear.bind(this));
+        this._ibus.connect('disconnected', this._onDisconnected.bind(this));
         // Need to set this to get 'global-engine-changed' emitions
         this._ibus.set_watch_ibus_signal(true);
         this._ibus.connect('global-engine-changed', this._engineChanged.bind(this));
@@ -133,9 +133,6 @@ class IBusManager extends Signals.EventEmitter {
     }
 
     _clear() {
-        this._cancellable?.cancel();
-        this._cancellable = null;
-
         if (this._preloadEnginesId) {
             GLib.source_remove(this._preloadEnginesId);
             this._preloadEnginesId = 0;
@@ -156,6 +153,7 @@ class IBusManager extends Signals.EventEmitter {
 
     async _onConnected() {
         const cancellable = new Gio.Cancellable();
+        cancellable.connect(this._clear.bind(this));
         this._cancellable?.cancel();
         this._cancellable = cancellable;
         await Promise.all([
@@ -167,9 +165,16 @@ class IBusManager extends Signals.EventEmitter {
             this._getActiveEngineProperies(cancellable);
         })
         .catch(e => {
-            if (logErrorUnlessCancelled(e))
+            if (logErrorUnlessCancelled(e)) {
                 this._clear();
+                this._cancellable = null;
+            }
         });
+    }
+
+    _onDisconnected() {
+        this._cancellable?.cancel();
+        this._cancellable = null;
     }
 
     async _initEngines(cancellable) {
