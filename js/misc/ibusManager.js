@@ -103,7 +103,10 @@ class IBusManager extends Signals.EventEmitter {
     _spawn(extraArgs = []) {
         try {
             const cmdLine = ['ibus-daemon', '--panel', 'disable', ...extraArgs];
-            const launchContext = global.create_app_launch_context(0, -1);
+            const timestamp = 0;
+            const undefinedWorkspace = -1;
+            const launchContext = global.create_app_launch_context(timestamp,
+                undefinedWorkspace);
             const env = launchContext.get_environment();
             // Use DO_NOT_REAP_CHILD to avoid adouble-fork internally
             // since ibus-daemon refuses to start with init as its parent.
@@ -175,8 +178,9 @@ class IBusManager extends Signals.EventEmitter {
     }
 
     async _initEngines(cancellable) {
+        const defaultTimeout = -1;
         const enginesList =
-            await this._ibus.list_engines_async(-1, cancellable);
+            await this._ibus.list_engines_async(defaultTimeout, cancellable);
 
         for (let i = 0; i < enginesList.length; ++i) {
             const name = enginesList[i].get_name();
@@ -185,8 +189,9 @@ class IBusManager extends Signals.EventEmitter {
     }
 
     async _initPanelService(cancellable) {
+        const defaultTimeout = -1;
         await this._ibus.request_name_async(IBus.SERVICE_PANEL,
-            IBus.BusNameFlag.REPLACE_EXISTING, -1, cancellable);
+            IBus.BusNameFlag.REPLACE_EXISTING, defaultTimeout, cancellable);
 
         this._panelService = new IBus.PanelService({
             connection: this._ibus.get_connection(),
@@ -218,9 +223,10 @@ class IBusManager extends Signals.EventEmitter {
 
     async _getActiveEngineProperies(cancellable) {
         try {
+            const defaultTimeout = -1;
             // If an engine is already active we need to get its properties
             const engine =
-                await this._ibus.get_global_engine_async(-1, cancellable);
+                await this._ibus.get_global_engine_async(defaultTimeout, cancellable);
             this._engineChanged(this._ibus, engine.get_name());
         } catch {
         }
@@ -320,6 +326,7 @@ class IBusManager extends Signals.EventEmitter {
         }
 
         const cancellable = this._cancellable;
+        const defaultTimeout = -1;
         this._preloadEnginesId =
             GLib.timeout_add_seconds(
                 GLib.PRIORITY_DEFAULT,
@@ -327,7 +334,7 @@ class IBusManager extends Signals.EventEmitter {
                 () => {
                     this._ibus.preload_engines_async(
                         ids,
-                        -1,
+                        defaultTimeout,
                         cancellable,
                         null);
                     this._preloadEnginesId = 0;
