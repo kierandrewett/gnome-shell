@@ -152,7 +152,28 @@ export const InputMethod = GObject.registerClass({
         if (preedit === '')
             preedit = null;
 
-        const anchor = pos;
+        let anchor = pos;
+
+        if (preedit) {
+            const attrs = text.get_attributes();
+            const ranges = [];
+            let attr;
+
+            for (let i = 0; (attr = attrs.get(i)); ++i) {
+                if (attr.get_attr_type() === IBus.AttrType.BACKGROUND)
+                    ranges.push([attr.get_start_index(), attr.get_end_index()]);
+            }
+            ranges.sort((a, b) => a[0] - b[0]);
+
+            if (ranges.length > 0 && ranges[0][0] === pos) {
+                ranges.forEach(x => {
+                    const [start, end] = x;
+                    if (start <= anchor)
+                        anchor = Math.max(anchor, end);
+                });
+            }
+        }
+
         if (visible)
             this.set_preedit_text(preedit, pos, anchor, mode);
         else if (this._preeditVisible)
