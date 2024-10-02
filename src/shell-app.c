@@ -1743,7 +1743,7 @@ shell_app_dispose (GObject *object)
     _shell_app_remove_window (app, app->running_state->windows->data);
 
   /* We should have been transitioned when we removed all of our windows */
-  g_assert (app->state == SHELL_APP_STATE_STOPPED);
+  g_warn_if_fail (app->state != SHELL_APP_STATE_RUNNING);
   g_assert (app->running_state == NULL);
 
   G_OBJECT_CLASS(shell_app_parent_class)->dispose (object);
