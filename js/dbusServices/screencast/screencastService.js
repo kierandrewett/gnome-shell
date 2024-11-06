@@ -75,6 +75,26 @@ const PIPELINES = [
              mp4mux fragment-duration=500 fragment-mode=first-moov-then-finalise',
     },
     {
+        id: 'hwenc-dmabuf-vp8-vaapi-lp',
+        fileExtension: 'webm',
+        pipelineString:
+            'capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! \
+             vapostproc ! \
+             vavp8lpenc rate-control=vbr bitrate=2048 target-percentage=50 ! \
+             queue ! \
+             webmmux',
+    },
+    {
+        id: 'hwenc-dmabuf-vp8-vaapi',
+        fileExtension: 'webm',
+        pipelineString:
+            'capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! \
+             vapostproc ! \
+             vavp8enc rate-control=vbr bitrate=2048 target-percentage=50 ! \
+             queue ! \
+             webmmux',
+    },
+    {
         id: 'swenc-dmabuf-h264-openh264',
         fileExtension: 'mp4',
         pipelineString:
