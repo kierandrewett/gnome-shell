@@ -31,6 +31,28 @@ const PIPELINE_BLOCKLIST_FILENAME = 'gnome-shell-screencast-pipeline-blocklist';
 
 const PIPELINES = [
     {
+        id: 'hwenc-dmabuf-av1-vaapi-lp',
+        fileExtension: 'mp4',
+        pipelineString:
+            'capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! \
+             vapostproc ! \
+             vaav1lpenc rate-control=vbr bitrate=2048 target-percentage=50 ! \
+             queue ! \
+             av1parse ! \
+             mp4mux fragment-duration=500 fragment-mode=first-moov-then-finalise',
+    },
+    {
+        id: 'hwenc-dmabuf-av1-vaapi',
+        fileExtension: 'mp4',
+        pipelineString:
+            'capsfilter caps=video/x-raw(memory:DMABuf),format=DMA_DRM,max-framerate=%F/1 ! \
+             vapostproc ! \
+             vaav1enc rate-control=vbr bitrate=2048 target-percentage=50 ! \
+             queue ! \
+             av1parse ! \
+             mp4mux fragment-duration=500 fragment-mode=first-moov-then-finalise',
+    },
+    {
         id: 'hwenc-dmabuf-h264-vaapi-lp',
         fileExtension: 'mp4',
         pipelineString:
