@@ -26,10 +26,7 @@ export const NotificationDaemon = class extends ServiceImplementation {
 
         this._proxy.connectSignal('ActivationToken',
             (proxy, sender, params) => {
-                const [id] = params;
-                this._emitSignal(
-                    this._activeNotifications.get(id),
-                    'ActivationToken',
+                this._dbusImpl.emit_signal('ActivationToken',
                     new GLib.Variant('(us)', params));
             });
         this._proxy.connectSignal('ActionInvoked',
@@ -52,7 +49,8 @@ export const NotificationDaemon = class extends ServiceImplementation {
     }
 
     async NotifyAsync(params, invocation) {
-        const pid = await this._getSenderPid(invocation.get_sender());
+        const sender = invocation.get_sender();
+        const pid = await this._getSenderPid(sender);
         const hints = params[6];
 
         params[6] = {
