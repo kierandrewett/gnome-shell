@@ -79,6 +79,8 @@ export function uninstallExtension(uuid) {
     if (extension.type !== ExtensionUtils.ExtensionType.PER_USER)
         return false;
 
+    extension.stateObj.uninstall();
+
     if (!Main.extensionManager.unloadExtension(extension))
         return false;
 
