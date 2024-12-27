@@ -694,16 +694,24 @@ export const SearchResultsView = GObject.registerClass({
         this._updateResults(provider, results);
     }
 
-    _doSearch() {
+    async _doSearch() {
         this._startingSearch = false;
 
         let previousResults = this._results;
         this._results = {};
 
-        this._providers.forEach(provider => {
+        const promises = [];
+        for (const provider of this._providers) {
             let previousProviderResults = previousResults[provider.id];
-            this._doProviderSearch(provider, previousProviderResults);
-        });
+            // We never want to wait on the whole search to finish (this may take ages),
+            // but it is a useful notion to know that the application search (local, quick)
+            // has completed.
+            if (provider instanceof AppDisplay.AppSearchProvider)
+                promises.push(this._doProviderSearch(provider, previousProviderResults));
+            else
+                this._doProviderSearch(provider, previousProviderResults);
+        }
+        await Promise.all(promises);
 
         this._updateSearchProgress();
 
