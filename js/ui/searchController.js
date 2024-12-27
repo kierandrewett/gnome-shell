@@ -299,7 +299,9 @@ export const SearchController = GObject.registerClass({
                 this._searchResults.navigateFocus(nextDirection);
                 return Clutter.EVENT_STOP;
             } else if (symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter) {
-                this._searchResults.activateDefault();
+                // We assume that people who want to launch an application (special-cased in search.js)
+                // using ENTER, usually want the newest results based on their most recent input/key presses.
+                this._searchResults.activateDefault(/* shouldWaitForSearchComplete: */true);
                 return Clutter.EVENT_STOP;
             }
         }
