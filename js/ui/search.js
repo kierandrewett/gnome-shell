@@ -712,7 +712,9 @@ export const SearchResultsView = GObject.registerClass({
 
     _onSearchTimeout() {
         this._searchTimeoutId = 0;
-        this._doSearch();
+        this._currentSearch = this._doSearch().then(() => {
+            delete this._currentSearch;
+        });
         return GLib.SOURCE_REMOVE;
     }
 
@@ -847,10 +849,13 @@ export const SearchResultsView = GObject.registerClass({
         });
     }
 
-    activateDefault() {
-        // If we have a search queued up, force the search now.
+    async activateDefault() {
+        // If we have a search queued up but not running, trigger the search now.
+        // Otherwise, if there's a running/pending search, await it.
         if (this._searchTimeoutId > 0)
-            this._doSearch();
+            await this._doSearch();
+        else if (this._currentSearch)
+            await this._currentSearch;
 
         if (this._defaultResult)
             this._defaultResult.activate();
