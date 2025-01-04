@@ -107,11 +107,25 @@ class FdoNotificationDaemon {
         return source;
     }
 
-    // Returns the source associated with a pid and the app name.
+    // Returns the source associated with an app name (if available)
+    // and pid otherwise. If neither is available, a catch-all source
+    // is used.
     //
     // If no existing source is found, a new one is created.
     _getSourceForPidAndName(sender, pid, appName) {
-        const key = `${pid}${appName}`;
+        let key = '';
+        if (appName) {
+            // Prefer grouping by app name, because for notify-send and probably others,
+            // the pid will be different for each invocation.
+            // This would bypass MAX_NOTIFICATIONS_PER_SOURCE.
+            key = appName;
+        } else if (pid) {
+            key = pid;
+        } else {
+            // Sources with no usable info get grouped under the empty key (catch-all)
+            log('notification has no usable source information - grouping under the empty key');
+        }
+
         let source = this._sourceForPidAndName.get(key);
 
         if (source)
@@ -119,14 +133,10 @@ class FdoNotificationDaemon {
 
         source = new FdoNotificationDaemonSource(sender, null);
 
-        // Only check whether we have a PID since it's enough to identify
-        // uniquely an app and "" is a valid app name.
-        if (pid) {
-            this._sourceForPidAndName.set(key, source);
-            source.connect('destroy', () => {
-                this._sourceForPidAndName.delete(key);
-            });
-        }
+        this._sourceForPidAndName.set(key, source);
+        source.connect('destroy', () => {
+            this._sourceForPidAndName.delete(key);
+        });
 
         Main.messageTray.add(source);
         return source;
