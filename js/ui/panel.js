@@ -513,7 +513,7 @@ class QuickSettings extends PanelMenu.Button {
 
         this.setMenu(new QuickSettingsMenu(this, N_QUICK_SETTINGS_COLUMNS));
 
-        this.setLabelText(_("Access and change settings"))
+        this.setLabelText(_('Access and change settings'));
 
         this._setupIndicators().catch(error =>
             logError(error, 'Failed to setup quick settings'));
