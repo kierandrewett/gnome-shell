@@ -6,6 +6,10 @@ import St from 'gi://St';
 import * as Main from './main.js';
 import * as PopupMenu from './popupMenu.js';
 
+const PANEL_ITEM_LABEL_SHOW_TIME = 150;
+const PANEL_ITEM_LABEL_HIDE_TIME = 100;
+const PANEL_ITEM_TOP_MARGIN = 5;
+
 export const ButtonBox = GObject.registerClass(
 class ButtonBox extends St.Widget {
     _init(params) {
@@ -106,9 +110,78 @@ export const Button = GObject.registerClass({
             this.menu = new PopupMenu.PopupDummyMenu(this);
         else
             this.setMenu(new PopupMenu.PopupMenu(this, menuAlignment, St.Side.TOP, 0));
+        
+        // Setup tooltip label
+        this._showingLabel = false;
+        this._labelText = null;
+
+        this._label = new St.Label({
+            style_class: 'dash-label'
+        });
+        
+        this._label.connectObject('destroy', () => (this._label = null), this);
+        this._label.hide();
+        Main.layoutManager.addChrome(this._label);
+        this.label_actor = this._label;
+        
+        this.connect('notify::hover', () => {
+            if(this._showingLabel == false) {
+                this._showingLabel = true;
+                this.showLabel();
+            }
+            else {
+                this._showingLabel = false;
+                this.hideLabel();
+            }
+            
+        });
+
+        this.menu.connect('clicked', () => {
+            this.hideLabel();
+        });
+
 
         this.connect('key-press-event',
             (o, ev) => global.focus_manager.navigate_from_event(ev));
+    }
+
+    showLabel() {
+        if (!this._labelText)
+            return;
+
+        this._label.set_text(this._labelText);
+        this._label.opacity = 0;
+        this._label.show();
+
+        let [stageX, stageY] = this.get_transformed_position();
+
+        const itemWidth = this.allocation.get_width();
+
+        const labelWidth = this._label.get_width();
+        const xOffset = Math.floor((itemWidth - labelWidth) / 2);
+        const x = Math.clamp(stageX + xOffset, 0, global.stage.width - labelWidth);
+
+        const y = stageY + this.container.height + PANEL_ITEM_TOP_MARGIN;
+
+        this._label.set_position(x, y);
+        this._label.ease({
+            opacity: 255,
+            duration: PANEL_ITEM_LABEL_SHOW_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
+    setLabelText(text) {
+        this._labelText = text;
+    }
+
+    hideLabel() {
+        this._label.ease({
+            opacity: 0,
+            duration: PANEL_ITEM_LABEL_HIDE_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => this._label.hide(),
+        });
     }
 
     setSensitive(sensitive) {

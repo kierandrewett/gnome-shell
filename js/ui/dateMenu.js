@@ -974,6 +974,9 @@ class DateMenuButton extends PanelMenu.Button {
         this._clock.bind_property('clock', this._clockDisplay, 'text', GObject.BindingFlags.SYNC_CREATE);
         this._clock.connect('notify::timezone', this._updateTimeZone.bind(this));
 
+        // Setup helpful tooltip
+        this.setLabelText(_('View events and notifications'));
+
         Main.sessionMode.connect('updated', this._sessionUpdated.bind(this));
         this._sessionUpdated();
     }
