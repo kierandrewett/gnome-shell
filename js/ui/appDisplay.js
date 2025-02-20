@@ -1544,10 +1544,11 @@ class AppDisplay extends BaseAppView {
                 return;
             }
 
-            appIcons.push(icon);
-            this._folderIcons.push(icon);
-
-            icon.getAppIds().forEach(appId => appsInsideFolders.add(appId));
+            if (icon.getAppIds().length > 1) {
+                appIcons.push(icon);
+                this._folderIcons.push(icon);
+                icon.getAppIds().forEach(appId => appsInsideFolders.add(appId));
+            }
         });
 
         // Allow dragging of the icon only if the Dash would accept a drop to
