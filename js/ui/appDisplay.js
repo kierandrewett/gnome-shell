@@ -1538,16 +1538,19 @@ class AppDisplay extends BaseAppView {
                 });
             }
 
-            // Don't try to display empty folders
-            if (!icon.visible) {
-                icon.destroy();
-                return;
-            }
-
-            if (icon.getAppIds().length > 1) {
+            let _appCount = icon.getAppIds().length;
+            // Show folders only if they are not empty and have two or more
+            // application launchers.
+            if (icon.visible) {
                 appIcons.push(icon);
                 this._folderIcons.push(icon);
-                icon.getAppIds().forEach(appId => appsInsideFolders.add(appId));
+
+                // In the case of a folder with only one application launcher, we
+                // allow it to be displayed later as a single application.
+                if (_appCount > 1)
+                    icon.getAppIds().forEach(appId => appsInsideFolders.add(appId));
+            } else if (_appCount < 1) {
+                icon.destroy();
             }
         });
 
@@ -2441,7 +2444,8 @@ export const FolderIcon = GObject.registerClass({
 
         this.emit('apps-changed');
         this._updateName();
-        this.visible = this.view.getAllItems().length > 0;
+        this.visible = this.view.getAllItems().length > 1 && this.view.getAllItems().length !== 1;
+        console.log(this.name, this.view.getAllItems().length, this.visible);
         this.icon.update();
     }
 
