@@ -2445,7 +2445,6 @@ export const FolderIcon = GObject.registerClass({
         this.emit('apps-changed');
         this._updateName();
         this.visible = this.view.getAllItems().length > 1 && this.view.getAllItems().length !== 1;
-        console.log(this.name, this.view.getAllItems().length, this.visible);
         this.icon.update();
     }
 
