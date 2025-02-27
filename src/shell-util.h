@@ -118,4 +118,6 @@ GPid shell_util_spawn_async (const char          *working_directory,
                              GSpawnFlags          flags,
                              GError             **error);
 
+GFile *shell_util_create_file_from_fd (int fd);
+
 G_END_DECLS

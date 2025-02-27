@@ -992,3 +992,32 @@ shell_util_spawn_async (const char          *working_directory,
   return shell_util_spawn_async_with_pipes (working_directory, argv, envp,
                                             flags, NULL, NULL, NULL, error);
 }
+
+static void
+close_file_fd (gpointer pointer)
+{
+  int fd = GPOINTER_TO_INT (pointer);
+
+  close (fd);
+}
+
+/**
+ * shell_util_create_file_from_fd:
+ * @fd: A unix file descriptor
+ *
+ * Create a #GFile using a file descriptor
+ *
+ * Returns: (transfer full): A #GFile that will close @fd once dropped
+ */
+GFile *
+shell_util_create_file_from_fd (int fd)
+{
+  GFile *file;
+  g_autofree char *path = NULL;
+
+  path = g_strdup_printf ("/proc/self/fd/%d", fd);
+  file = g_file_new_for_path (path);
+  g_object_set_data_full (G_OBJECT (file), "file-descriptor", GINT_TO_POINTER (fd), close_file_fd);
+
+  return file;
+}

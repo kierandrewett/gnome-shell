@@ -434,8 +434,7 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
             title: title.unpack(),
             body: markupBody?.unpack() ?? body?.unpack() ?? null,
             useBodyMarkup: !!markupBody,
-            gicon: gicon
-                ? Gio.icon_deserialize(gicon) : null,
+            gicon,
             datetime: time
                 ? GLib.DateTime.new_from_unix_local(time.unpack()) : null,
             urgency,
@@ -475,6 +474,8 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
                 this.displayHint |= MessageTray.DisplayHint.SHOW_ON_LOCKSCREEN;
         }
 
+        // FIXME: serialize icon
+        delete notification.icon;
         this._serialized = GLib.Variant.new('a{sv}', notification);
         this._defaultAction = defaultAction?.unpack();
         this._defaultActionTarget = defaultActionTarget;
@@ -681,7 +682,19 @@ class GtkNotificationDaemon {
         global.set_persistent_state('notifications', new GLib.Variant('a(sa(sv))', sources));
     }
 
-    AddNotificationAsync(params, invocation) {
+    _parseIcon(icon, unixFdList) {
+        if ('file-descriptor' in icon && unixFdList instanceof Gio.UnixFDList) {
+            const fd = unixFdList.get(icon['file-descriptor']);
+            if (fd > -1) {
+                const file = Shell.util_create_file_from_fd(fd);
+                return Gio.FileIcon.new(file);
+            }
+        }
+
+        return Gio.icon_deserialize(icon);
+    }
+
+    AddNotificationAsync(params, invocation, unixFDList) {
         let [appId, notificationId, notificationSerialized] = params;
 
         let source;
@@ -701,6 +714,9 @@ class GtkNotificationDaemon {
         notificationSerialized['timestamp'] = new GLib.Variant('x', timestamp);
         const showAsNew = notificationSerialized['display-hint']?.deepUnpack().some(hint => hint === 'show-as-new');
         const oldNotification = source._notifications[notificationId];
+
+        const icon = this._parseIcon(notificationSerialized['icon']?.deepUnpack(), unixFDList);
+        notificationSerialized['icon'] = icon;
 
         if (showAsNew || !oldNotification) {
             const notification = new GtkNotificationDaemonNotification(
