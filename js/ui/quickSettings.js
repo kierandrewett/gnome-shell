@@ -843,7 +843,7 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
             this.box.add_style_pseudo_class('scrolled');
             this._grid.add_style_pseudo_class('scrolled');
             this._activeMenu?.box.add_style_pseudo_class('scrolled');
-            this.scroller.get_vscroll_bar().style = `padding: 2px;`;
+            this.scroller.get_children()[1].style = `padding: 2px;`;
         } else {
             this.box.remove_style_pseudo_class('scrolled');
             this._grid.remove_style_pseudo_class('scrolled');
@@ -866,8 +866,8 @@ export const QuickSettingsMenu = class extends PopupMenu.PopupMenu {
     _setDimmed(dim, menu) {
         const val = 127 * (1 + (dim ? 1 : 0) * DIM_BRIGHTNESS);
         const brightVal = 255 * (1 + DIM_BRIGHTNESS);
-        const color = Cogl.Color.new(val, val, val, 255);
-        const brightColor = Cogl.Color.new(brightVal, brightVal, brightVal, 255);
+        const color = new Cogl.Color({red: val, green: val, blue: val, alpha: 255});
+        const brightColor = new Cogl.Color({red: brightVal, green: brightVal, blue: brightVal, alpha: 255});
 
         this._boxPointer.ease_property('@effects.dim.brightness', color, {
             mode: Clutter.AnimationMode.LINEAR,
