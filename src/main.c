@@ -52,6 +52,8 @@ enum {
 };
 static int _shell_debug;
 static gboolean _tracked_signals[NSIG] = { 0 };
+static GDebugControllerDBus *_shell_debug_controller = NULL;
+static gulong _shell_debug_controller_authorize_id = 0;
 
 static void
 shell_dbus_acquire_name (GDBusProxy  *bus,
@@ -81,12 +83,12 @@ shell_dbus_acquire_name (GDBusProxy  *bus,
   g_variant_unref (request_name_variant);
 }
 
-static void
+static GDBusConnection *
 shell_dbus_init (gboolean replace)
 {
-  GDBusConnection *session;
-  GDBusProxy *bus;
-  GError *error = NULL;
+  g_autoptr(GDBusConnection) session = NULL;
+  g_autoptr(GDBusProxy) bus = NULL;
+  g_autoptr(GError) error = NULL;
   guint32 request_name_flags;
   guint32 request_name_result;
 
@@ -127,8 +129,7 @@ shell_dbus_init (gboolean replace)
       exit (1);
     }
 
-  g_object_unref (bus);
-  g_object_unref (session);
+  return g_steal_pointer (&session);
 }
 
 #ifdef HAVE_EXE_INTROSPECTION
@@ -464,6 +465,95 @@ dump_gjs_stack_on_signal (int signo)
   _tracked_signals[signo] = TRUE;
 }
 
+typedef struct {
+  GWeakRef weak_ref;
+} ContextWeakRef;
+
+static ContextWeakRef *
+context_weak_ref_new (MetaContext *context)
+{
+  ContextWeakRef *self = g_new0 (ContextWeakRef, 1);
+  g_weak_ref_init (&self->weak_ref, context);
+  return g_steal_pointer (&self);
+}
+
+static void
+context_weak_ref_free (ContextWeakRef *self)
+{
+  g_weak_ref_clear (&self->weak_ref);
+  g_free (self);
+}
+
+static void
+context_weak_ref_free_closure (void     *data,
+                               GClosure *closure)
+{
+  context_weak_ref_free ((ContextWeakRef *) data);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (ContextWeakRef, context_weak_ref_free)
+
+static MetaContext *
+context_weak_ref_get (ContextWeakRef *self)
+{
+  return g_weak_ref_get (&self->weak_ref);
+}
+
+static gboolean
+debug_controller_authorize_cb (GDebugControllerDBus  *debug_controller,
+                               GDBusMethodInvocation *invocation,
+                               void                  *user_data)
+{
+  g_autoptr(MetaContext) context = context_weak_ref_get ((ContextWeakRef *) user_data);
+  gboolean unsafe_mode = FALSE;
+
+  if (context == NULL)
+    return FALSE;
+
+  g_object_get (G_OBJECT (context), "unsafe-mode", &unsafe_mode, NULL);
+
+  return unsafe_mode;
+}
+
+static void
+shell_debug_controller_init (GDBusConnection *connection,
+                             MetaContext     *context)
+{
+  g_autoptr(GError) child_error = NULL;
+  g_autoptr(ContextWeakRef) context_weak_ref = NULL;
+
+  g_message ("\n\n\n\n\nTODO %s\n\n\n\n", g_getenv ("DBUS_SESSION_BUS_ADDRESS"));
+
+  _shell_debug_controller = g_debug_controller_dbus_new (connection, NULL, &child_error);
+  if (_shell_debug_controller == NULL)
+    {
+      g_warning ("Could not register debug controller on bus: %s",
+                 child_error->message);
+      return;
+    }
+
+  _shell_debug_controller_authorize_id = g_signal_connect_data (_shell_debug_controller,
+                                                                "authorize",
+                                                                G_CALLBACK (debug_controller_authorize_cb),
+                                                                context_weak_ref_new (context),
+                                                                context_weak_ref_free_closure,
+                                                                G_CONNECT_DEFAULT);
+}
+
+static void
+shell_debug_controller_shutdown (void)
+{
+  if (_shell_debug_controller != NULL)
+    {
+      g_debug_controller_dbus_stop (_shell_debug_controller);
+      g_signal_handler_disconnect (_shell_debug_controller, _shell_debug_controller_authorize_id);
+      g_object_unref (_shell_debug_controller);
+
+      _shell_debug_controller_authorize_id = 0;
+      _shell_debug_controller = NULL;
+    }
+}
+
 static gboolean
 list_modes (const char  *option_name,
             const char  *value,
@@ -597,6 +687,7 @@ main (int argc, char **argv)
   g_autofree char *cwd = NULL;
   GError *error = NULL;
   int ecode = EXIT_SUCCESS;
+  g_autoptr(GDBusConnection) session_bus = NULL;
 
   bindtextdomain (GETTEXT_PACKAGE, LOCALEDIR);
   bind_textdomain_codeset (GETTEXT_PACKAGE, "UTF-8");
@@ -665,10 +756,11 @@ main (int argc, char **argv)
 
   shell_init_debug (g_getenv ("SHELL_DEBUG"));
 
-  shell_dbus_init (meta_context_is_replacing (context));
+  session_bus = shell_dbus_init (meta_context_is_replacing (context));
   shell_a11y_init ();
   shell_perf_log_init ();
   shell_introspection_init ();
+  shell_debug_controller_init (session_bus, context);
 
   g_log_set_writer_func (default_log_writer, NULL, NULL);
 
@@ -713,6 +805,7 @@ main (int argc, char **argv)
   g_message ("Shutting down GNOME Shell");
   _shell_global_notify_shutdown (shell_global_get ());
   shell_profiler_shutdown ();
+  shell_debug_controller_shutdown ();
 
   g_debug ("Tearing down the gjs context");
   _shell_global_destroy_gjs_context (shell_global_get ());
