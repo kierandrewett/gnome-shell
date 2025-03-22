@@ -474,7 +474,7 @@ cr_statement_clear (CRStatement * a_this)
                         a_this->kind.ruleset->sel_list = NULL;
                 }
                 if (a_this->kind.ruleset->decl_list) {
-                        cr_declaration_destroy
+                        cr_declaration_unref
                                 (a_this->kind.ruleset->decl_list);
                         a_this->kind.ruleset->decl_list = NULL;
                 }
@@ -525,7 +525,7 @@ cr_statement_clear (CRStatement * a_this)
                         return;
 
                 if (a_this->kind.page_rule->decl_list) {
-                        cr_declaration_destroy
+                        cr_declaration_unref
                                 (a_this->kind.page_rule->decl_list);
                         a_this->kind.page_rule->decl_list = NULL;
                 }
@@ -2060,7 +2060,7 @@ cr_statement_ruleset_set_decl_list (CRStatement * a_this,
                 return CR_OK;
 
         if (a_this->kind.ruleset->sel_list) {
-                cr_declaration_destroy (a_this->kind.ruleset->decl_list);
+                cr_declaration_unref (a_this->kind.ruleset->decl_list);
         }
 
         a_this->kind.ruleset->sel_list = NULL;

@@ -56,6 +56,8 @@ dump (CRDeclaration const * a_this, FILE * a_fp, glong a_indent)
         }
 }
 
+static void cr_declaration_destroy (CRDeclaration *a_this);
+
 /**
  * cr_declaration_new:
  * @a_statement: the statement this declaration belongs to. can be NULL.
@@ -94,6 +96,7 @@ cr_declaration_new (CRStatement * a_statement,
         memset (result, 0, sizeof (CRDeclaration));
         result->property = a_property;
         result->value = a_value;
+        result->ref_count = 1;
 
         if (a_value) {
                 cr_term_ref (a_value);
@@ -275,7 +278,7 @@ cr_declaration_parse_list_from_buf (const guchar * a_str,
         }
 
         if (status != CR_OK && result) {
-                cr_declaration_destroy (result);
+                cr_declaration_unref (result);
                 result = NULL;
         }
         return result;

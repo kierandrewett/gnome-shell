@@ -64,6 +64,11 @@ maybe_free_properties (StThemeNode *node)
 {
   if (node->properties)
     {
+      for (int i = 0; i < node->n_properties; i++)
+        {
+          cr_declaration_unref(node->properties[i]);
+        }
+
       g_free (node->properties);
       node->properties = NULL;
       node->n_properties = 0;
@@ -72,7 +77,7 @@ maybe_free_properties (StThemeNode *node)
   if (node->inline_properties)
     {
       /* This destroys the list, not just the head of the list */
-      cr_declaration_destroy (node->inline_properties);
+      cr_declaration_unref (node->inline_properties);
       node->inline_properties = NULL;
     }
 }
@@ -218,6 +223,14 @@ st_theme_node_new (StThemeContext    *context,
   node->pseudo_classes = split_on_whitespace (pseudo_class);
   node->inline_style = g_strdup (inline_style);
   node->cached_scale_factor = st_theme_context_get_scale_factor (context);
+
+ 
+  //st_theme_get_st
+  
+  // g_signal_connect(theme,
+  //   "custom-stylesheets-changed",
+  //   G_CALLBACK (my_callback),
+  //   node);
 
   return node;
 }
@@ -443,12 +456,24 @@ st_theme_node_hash (StThemeNode *node)
   return hash;
 }
 
+
+static void 
+ref_cr_array(gpointer decl, gpointer)
+{
+  if (decl)
+    {
+      cr_declaration_ref(decl);
+    }
+}
+
 static void
 ensure_properties (StThemeNode *node)
 {
   if (!node->properties_computed)
     {
       GPtrArray *properties = NULL;
+      node->n_properties = 0;
+      node->properties = NULL;
 
       node->properties_computed = TRUE;
 
@@ -470,6 +495,7 @@ ensure_properties (StThemeNode *node)
       if (properties)
         {
           node->n_properties = properties->len;
+          g_ptr_array_foreach(properties, ref_cr_array, NULL);
           node->properties = (CRDeclaration **)g_ptr_array_free (properties, FALSE);
         }
     }

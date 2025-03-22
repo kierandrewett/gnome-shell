@@ -128,6 +128,6 @@ void  cr_declaration_ref (CRDeclaration *a_this) ;
 
 gboolean cr_declaration_unref (CRDeclaration *a_this) ;
 
-void cr_declaration_destroy (CRDeclaration *a_this) ;
+
 
 G_END_DECLS
