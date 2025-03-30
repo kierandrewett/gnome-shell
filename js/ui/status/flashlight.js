@@ -1,6 +1,7 @@
 // -*- mode: js; js-indent-level: 4; indent-tabs-mode: nil -*-
 /* exported Indicator */
 
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import GUdev from 'gi://GUdev';
 
@@ -8,6 +9,8 @@ import * as PopupMenu from '../popupMenu.js';
 import {Slider} from '../slider.js';
 import {QuickMenuToggle, SystemIndicator} from '../quickSettings.js';
 import * as LoginManager from '../../misc/loginManager.js';
+
+const _AUTO_TURN_OFF_FLASHLIGHT_TIMEOUT = 5 * 60;
 
 const SliderItem = GObject.registerClass({
     Properties: {
@@ -56,6 +59,8 @@ class FlashlightToggle extends QuickMenuToggle {
             title: _('Flashlight'),
             iconName: 'flashlight-symbolic',
         });
+
+        this._autoFlashlightOffTimeoutId = 0;
 
         this._torches = [];
         this._currentTorch = null;
@@ -112,6 +117,8 @@ class FlashlightToggle extends QuickMenuToggle {
                 this._brightnessSlider.value = brightness / maxBrightness;
         }
 
+        this._updateFlashlightTimeout(anyFlashlightOn);
+
         this.checked = anyFlashlightOn;
         this.menuEnabled = this._torches.length > 0;
         this.visible = this._torches.length > 0;
@@ -129,6 +136,23 @@ class FlashlightToggle extends QuickMenuToggle {
             return this._loginSession?.SetBrightnessAsync('leds', deviceName, newBrightness);
         }));
         this._syncTorchList();
+    }
+
+    _updateFlashlightTimeout(anyFlashlightOn) {
+        if (this._autoFlashlightOffTimeoutId !== 0) {
+            GLib.source_remove(this._autoFlashlightOffTimeoutId);
+            this._autoFlashlightOffTimeoutId = 0;
+        }
+
+        if (!anyFlashlightOn)
+            return;
+
+        this._autoFlashlightOffTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, _AUTO_TURN_OFF_FLASHLIGHT_TIMEOUT, () => {
+            this._brightnessSlider.value = 0;
+
+            this._autoFlashlightOffTimeoutId = 0;
+            return GLib.SOURCE_REMOVE;
+        });
     }
 });
 
