@@ -306,6 +306,14 @@ executable('gnome-shell-perf-helper', 'shell-perf-helper.c', js_resources,
   install: true
 )
 
+executable(
+  'gnome-shell-launch-desktop-action',
+  'gnome-shell-launch-desktop-action.c',
+  dependencies: [gio_dep, gio_unix_dep],
+  install_dir: libexecdir,
+  install: true,
+)
+
 run_test = executable('run-js-test', 'run-js-test.c',
   dependencies: [gio_dep, gi_dep, gjs_dep, libshell_dep],
   c_args: typelib_cflags,

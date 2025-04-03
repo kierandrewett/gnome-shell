@@ -1406,6 +1406,9 @@ shell_app_launch_action (ShellApp        *app,
   ShellGlobal *global;
   g_autoptr (GAppLaunchContext) context = NULL;
   const char * const *actions;
+  g_autoptr (GPtrArray) argv = NULL;
+  g_autofree char *startup_id = NULL;
+  char **envp;
 
   g_return_if_fail (app->info != NULL);
 
@@ -1414,9 +1417,24 @@ shell_app_launch_action (ShellApp        *app,
 
   global = shell_global_get ();
   context = shell_global_create_app_launch_context (global, timestamp, workspace);
+  startup_id = g_app_launch_context_get_startup_notify_id (context, G_APP_INFO (app->info), NULL);
+  envp = g_app_launch_context_get_environment (context);
 
-  g_desktop_app_info_launch_action (G_DESKTOP_APP_INFO (app->info),
-                                    action_name, context);
+  argv = g_ptr_array_new_full (6, g_free);
+
+  g_ptr_array_add (argv,
+                   g_strdup_printf (GNOME_SHELL_LIBEXECDIR "/gnome-shell-launch-desktop-action"));
+  g_ptr_array_add (argv, g_strdup_printf ("--startup-id"));
+  g_ptr_array_add (argv, g_strdup (startup_id));
+  g_ptr_array_add (argv, g_strdup (shell_app_get_id (app)));
+  g_ptr_array_add (argv, g_strdup (action_name));
+  g_ptr_array_add (argv, NULL);
+
+  shell_util_spawn_async (NULL,
+                          (const char * const *)argv->pdata,
+                          (const char * const *)envp,
+                          G_SPAWN_DEFAULT,
+                          NULL);
 }
 
 static gchar *
