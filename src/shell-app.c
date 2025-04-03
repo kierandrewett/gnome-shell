@@ -1405,6 +1405,12 @@ shell_app_launch_action (ShellApp        *app,
 {
   ShellGlobal *global;
   g_autoptr (GAppLaunchContext) context = NULL;
+  const char * const *actions;
+
+  g_return_if_fail (app->info != NULL);
+
+  actions = g_desktop_app_info_list_actions (app->info);
+  g_return_if_fail (g_strv_contains (actions, action_name));
 
   global = shell_global_get ();
   context = shell_global_create_app_launch_context (global, timestamp, workspace);
