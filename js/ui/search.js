@@ -690,8 +690,10 @@ export const SearchResultsView = GObject.registerClass({
                 this._cancellable);
         }
 
-        this._results[provider.id] = results;
-        this._updateResults(provider, results);
+        if (results) {
+            this._results[provider.id] = results;
+            this._updateResults(provider, results);
+        }
     }
 
     _doSearch() {

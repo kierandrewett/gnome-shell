@@ -261,7 +261,7 @@ class RemoteSearchProvider {
         } catch (error) {
             if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 log(`Received error from D-Bus search provider ${this.id}: ${error}`);
-            return [];
+            return null;
         }
     }
 
@@ -272,7 +272,7 @@ class RemoteSearchProvider {
         } catch (error) {
             if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 log(`Received error from D-Bus search provider ${this.id}: ${error}`);
-            return [];
+            return null;
         }
     }
 
