@@ -15,6 +15,7 @@ import * as Main from '../main.js';
 import * as PopupMenu from '../popupMenu.js';
 import * as PanelMenu from '../panelMenu.js';
 import * as SwitcherPopup from '../switcherPopup.js';
+import * as ModalDialog from '../modalDialog.js';
 import * as Util from '../../misc/util.js';
 
 export const INPUT_SOURCE_TYPE_XKB = 'xkb';
@@ -659,7 +660,9 @@ export class InputSourceManager extends Signals.EventEmitter {
 
         this._updateMruSources();
 
-        if (this._mruSources.length > 0)
+        // This will be skipped only when ModalDialog opened with
+        // password entry.
+        if (this._mruSources.length > 0 && !this._sourcesPerWindow || !(this._getCurrentWindow() instanceof ModalDialog.ModalDialog))
             this._mruSources[0].activate(false);
 
         // All ibus engines are preloaded here to reduce the launching time
@@ -756,6 +759,14 @@ export class InputSourceManager extends Signals.EventEmitter {
     }
 
     _getCurrentWindow() {
+        if (Main.screenShield?.locked)
+            return Main.screenShield;
+
+        for (const entry of Main.modalActorFocusStack) {
+            if (entry.actor instanceof ModalDialog.ModalDialog)
+                return entry.actor;
+        }
+
         if (Main.overview.visible)
             return Main.overview;
         else
@@ -777,6 +788,11 @@ export class InputSourceManager extends Signals.EventEmitter {
             window._currentSource.activate(false);
     }
 
+    tryUpdateInputSource() {
+        if (this._sourcesPerWindow)
+            this._setPerWindowInputSource();
+    }
+
     _sourcesPerWindowChanged() {
         this._sourcesPerWindow = this._settings.perWindow;
 
@@ -786,10 +802,19 @@ export class InputSourceManager extends Signals.EventEmitter {
             Main.overview.connectObject(
                 'showing', this._setPerWindowInputSource.bind(this),
                 'hidden', this._setPerWindowInputSource.bind(this), this);
+            if (Main.screenShield) {
+                Main.screenShield.connectObject(
+                    'locked-changed', this._setPerWindowInputSource.bind(this), this);
+            }
         } else if (!this._sourcesPerWindow && this._focusWindowNotifyId !== 0) {
             global.display.disconnect(this._focusWindowNotifyId);
             this._focusWindowNotifyId = 0;
             Main.overview.disconnectObject(this);
+            if (Main.screenShield) {
+                Main.screenShield.disconnectObject(this);
+                delete Main.screenShield._inputSources;
+                delete Main.screenShield._currentSource;
+            }
 
             let windows = global.get_window_actors().map(w => w.meta_window);
             for (let i = 0; i < windows.length; ++i) {
