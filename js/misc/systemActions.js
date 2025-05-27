@@ -120,7 +120,7 @@ const SystemActions = GObject.registerClass({
             name: C_('search-result', 'Secure Lock'),
             iconName: 'security-high-symbolic',
             // Translators: A list of keywords that match the secure lock action, separated by semicolons
-            keywords: tokenizeKeywords(_('encrypt;lock down;lockdown')),
+            keywords: tokenizeKeywords(_('secure lock;encrypt;lock down;lockdown')),
             available: false,
         });
         this._actions.set(LOGOUT_ACTION_ID, {

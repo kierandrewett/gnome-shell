@@ -3,6 +3,8 @@
     <property name="Display" type="(so)" access="read"/>
     <property name="Sessions" type="a(so)" access="read"/>
     <property name="CanSecureLock" type="b" access="read"/>
-    <method name="SecureLock" />
+    <method name="SecureLock">
+      <arg type="t" direction="in" name="flags"/>
+    </method>
   </interface>
 </node>
