@@ -1,0 +1,42 @@
+# This is the toplevel configuration for the OpenQA scenarios
+
+products:
+  gnomeos:
+    distri: gnomeos
+    flavor: iso
+    version: "master"
+    arch: "x86_64"
+
+machines:
+  qemu_x86_64:
+    backend: "qemu"
+    settings:
+      CDMODEL: scsi-cd
+      DESKTOP: gnomeos
+      HDDMODEL: virtio-blk
+      HDDSIZEGB: '40'
+      NICMAC: 52:54:00:12:34:56
+      NICMODEL: virtio-net
+      NICTYPE: user
+      NICVLAN: '0'
+      NUMDISKS: '2'
+      PART_TABLE_TYPE: gpt
+      QEMUCPU: host
+      QEMUCPUS: '2'
+      QEMUPORT: '20012'
+      QEMURAM: '2560'
+      QEMU_SMBIOS: 'type=11,path=/tests/config/smbios.txt,value=io.systemd.credential.binary:sysusers.extra=dSB0ZXN0IC0gdGVzdCAvaG9tZS90ZXN0IC9iaW4vYmFzaAptIHRlc3Qgd2hlZWwK,value=io.systemd.credential.binary:tmpfiles.extra=QyAvaG9tZS90ZXN0IC0gLSAtIC0gL2V0Yy9za2VsClogL2hvbWUvdGVzdCAtIHRlc3QgdGVzdAp3K34gL2V0Yy9nZG0vY3VzdG9tLmNvbmYgLSAtIC0gLSBXMlJoWlcxdmJsMEtRWFYwYjIxaGRHbGpURzluYVc1RmJtRmliR1U5VkhKMVpRcEJkWFJ2YldGMGFXTk1iMmRwYmoxMFpYTjBDZz09Cg=='
+      QEMU_VIDEO_DEVICE: virtio-vga
+      UEFI: '1'
+      UEFI_PFLASH_CODE: /usr/share/qemu/ovmf-x86_64-code.bin
+      UEFI_PFLASH_VARS: /usr/share/qemu/ovmf-x86_64-vars.bin
+      VIRTIO_CONSOLE: '1'
+      VNC_TYPING_LIMIT: '5'
+
+job_templates:
+  gnome_shell:
+    product: gnomeos
+    machine: qemu_x86_64
+    settings:
+      HDD_1: /disk.img
+      HDD_2: /extension.sysext.raw

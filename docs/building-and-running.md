@@ -131,3 +131,29 @@ $ systemctl --user revert org.gnome.Shell@wayland.service
 ```
 
 For X11 sessions use `org.gnome.Shell@x11.service` in these commands instead.
+
+## Building a systemd sysext
+
+You can use systemd sysexts to temporarily overlay your build of GNOME Shell on
+top of an existing operating system. The recommended way to do this is with
+[sysext-utils](https://gitlab.gnome.org/tchx84/sysext-utils).
+
+Sysexts contain binaries and you *must* consider ABI compatibility when building
+and deploying them. ABI compatibility is a complex topic but there is a simple
+way to get this right: build on the exact same OS version that you will run
+against.
+
+# Running the openQA tests
+
+GNOME Shell includes integration tests written with openQA. These run against
+a GNOME OS disk image with your build of GNOME Shell and Mutter overlaid using
+a systemd sysext.
+
+The sysext build and test are executed as part of the CI pipeline. You can
+download a sysext for a given commit of GNOME Shell by looking at the job
+artifacts of the Gitlab CI pipeline. Alternately, you can build a sysext
+yourself -- see above for how to do this.
+
+You can also run the openQA tests locally. See the
+[openqa-tests.git README](https://gitlab.gnome.org/GNOME/openqa-tests)
+for an overview of how to run GNOME OS openQA tests locally using QEMU.
