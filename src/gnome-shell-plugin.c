@@ -198,12 +198,6 @@ gnome_shell_plugin_keybinding_filter (MetaPlugin     *plugin,
   return _shell_wm_filter_keybinding (get_shell_wm (), binding);
 }
 
-static void
-gnome_shell_plugin_confirm_display_change (MetaPlugin *plugin)
-{
-  _shell_wm_confirm_display_change (get_shell_wm ());
-}
-
 static MetaCloseDialog *
 gnome_shell_plugin_create_close_dialog (MetaPlugin *plugin,
                                         MetaWindow *window)
@@ -249,8 +243,6 @@ gnome_shell_plugin_class_init (GnomeShellPluginClass *klass)
   plugin_class->show_window_menu_for_rect = gnome_shell_plugin_show_window_menu_for_rect;
 
   plugin_class->keybinding_filter = gnome_shell_plugin_keybinding_filter;
-
-  plugin_class->confirm_display_change = gnome_shell_plugin_confirm_display_change;
 
   plugin_class->create_close_dialog = gnome_shell_plugin_create_close_dialog;
   plugin_class->create_inhibit_shortcuts_dialog = gnome_shell_plugin_create_inhibit_shortcuts_dialog;

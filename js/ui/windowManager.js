@@ -460,7 +460,6 @@ export class WindowManager {
         this._shellwm.connect('map', this._mapWindow.bind(this));
         this._shellwm.connect('destroy', this._destroyWindow.bind(this));
         this._shellwm.connect('filter-keybinding', this._filterKeybinding.bind(this));
-        this._shellwm.connect('confirm-display-change', this._confirmDisplayChange.bind(this));
         this._shellwm.connect('create-close-dialog', this._createCloseDialog.bind(this));
         this._shellwm.connect('create-inhibit-shortcuts-dialog', this._createInhibitShortcutsDialog.bind(this));
 
@@ -1841,10 +1840,6 @@ export class WindowManager {
             });
 
         return Clutter.EVENT_STOP;
-    }
-
-    _confirmDisplayChange() {
-        this._shellwm.complete_display_change(true);
     }
 
     _createCloseDialog(shellwm, window) {
