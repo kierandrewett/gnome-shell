@@ -883,7 +883,8 @@ export class WindowManager {
             if (this._workspaceAnimation.canHandleScrollEvent(event))
                 return Clutter.EVENT_PROPAGATE;
 
-            if ((event.get_state() & global.display.compositor_modifiers) === 0)
+            const {compositorModifiers} = global.display;
+            if ((event.get_state() & compositorModifiers) !== compositorModifiers)
                 return Clutter.EVENT_PROPAGATE;
 
             return this.handleWorkspaceScroll(event);
@@ -1694,7 +1695,7 @@ export class WindowManager {
         if (!constructor)
             return;
 
-        /* prevent a corner case where both popups show up at once */
+        /* prevent a corner case where both tab and workspace switcher popups show up at once */
         if (this._workspaceSwitcherPopup != null)
             this._workspaceSwitcherPopup.destroy();
 
