@@ -82,12 +82,6 @@
                         <property name='action'>activate</property>
                       </object>
                     </child>
-                    <child>
-                      <object class='GtkShortcut'>
-                        <property name='trigger'>&lt;Control&gt;s</property>
-                        <property name='action'>activate</property>
-                      </object>
-                    </child>
                   </object>
                 </child>
               </object>

@@ -16,7 +16,7 @@
             <child>
               <object class="GtkShortcutsShortcut">
                 <property name="title" translatable="yes" context="shortcut window">Toggle Search</property>
-                <property name="accelerator">&lt;Control&gt;s</property>
+                <property name="accelerator">&lt;Control&gt;f</property>
               </object>
             </child>
             <child>
