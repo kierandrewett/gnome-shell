@@ -5,6 +5,7 @@ import St from 'gi://St';
 import Shell from 'gi://Shell';
 import * as Signals from '../misc/signals.js';
 
+import * as AsyncMutex from '../misc/asyncMutex.js';
 import * as Config from '../misc/config.js';
 import * as ExtensionDownloader from './extensionDownloader.js';
 import {formatError} from '../misc/errorUtils.js';
@@ -21,6 +22,8 @@ const DISABLE_USER_EXTENSIONS_KEY = 'disable-user-extensions';
 const EXTENSION_DISABLE_VERSION_CHECK_KEY = 'disable-extension-version-validation';
 
 const UPDATE_CHECK_TIMEOUT = 24 * 60 * 60; // 1 day in seconds
+
+const enableExtensionMutex = new AsyncMutex.AsyncMutex();
 
 function stateToString(state) {
     return Object.keys(ExtensionState).find(k => ExtensionState[k] === state);
@@ -561,6 +564,8 @@ export class ExtensionManager extends Signals.EventEmitter {
     }
 
     async _onEnabledExtensionsChanged() {
+        await enableExtensionMutex.hold();
+
         const newEnabledExtensions = this._getEnabledExtensions();
 
         for (const extension of this._extensions.values()) {
@@ -594,6 +599,8 @@ export class ExtensionManager extends Signals.EventEmitter {
         }
 
         this._enabledExtensions = newEnabledExtensions;
+
+        enableExtensionMutex.release();
     }
 
     _onSettingsWritableChanged() {
