@@ -1078,6 +1078,9 @@ st_entry_init (StEntry *entry)
   g_signal_connect (priv->entry, "notify::text",
                     G_CALLBACK (clutter_text_changed_cb), entry);
 
+  g_signal_connect (priv->entry, "notify::preedit-set",
+                    G_CALLBACK (clutter_text_changed_cb), entry);
+
   /* These properties might get set from CSS using _st_set_text_from_style */
   g_signal_connect (priv->entry, "notify::font-description",
                     G_CALLBACK (invalidate_shadow_pipeline), entry);
