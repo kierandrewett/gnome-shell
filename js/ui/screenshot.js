@@ -1076,6 +1076,12 @@ const ScreencastPhase = {
     RECORDING: 'RECORDING',
 };
 
+let globalDisableSaveToDisk = (() => {
+    const lockdownSettings =
+        new Gio.Settings({schema_id: 'org.gnome.desktop.lockdown'});
+    return lockdownSettings.get_boolean('disable-save-to-disk');
+})();
+
 export const ScreenshotUI = GObject.registerClass({
     Properties: {
         'screencast-in-progress': GObject.ParamSpec.boolean(
@@ -1371,18 +1377,48 @@ export const ScreenshotUI = GObject.registerClass({
             () => this._onCaptureButtonClicked().catch(logError));
         this._bottomRowContainer.add_child(this._captureButton);
 
-        this._showPointerButtonContainer = new St.BoxLayout({
+        this._fileSaveButtonContainer = new St.BoxLayout({
             x_align: Clutter.ActorAlign.END,
             x_expand: true,
         });
-        this._bottomRowContainer.add_child(this._showPointerButtonContainer);
+
+        this._bottomRowContainer.add_child(this._fileSaveButtonContainer);
+
+        this._saveFileButton = new St.Button({
+            style_class: 'screenshot-ui-show-pointer-button',
+            icon_name: 'screenshot-ui-save-file-symbolic',
+            toggle_mode: true,
+            checked: !globalDisableSaveToDisk,
+        });
+
+        this._fileSaveButtonContainer.add_child(this._saveFileButton);
+
+        this.add_child(new Tooltip(this._saveFileButton, {
+            text: _('Save image to disk'),
+            style_class: 'screenshot-ui-tooltip',
+            visible: false,
+        }));
+
+        this._saveFileButton.connect('notify::checked', () => {
+            const state = this._saveFileButton.checked;
+            globalDisableSaveToDisk = !state;
+        });
+
+        this._fileSaveButtonContainerSpacer = new St.BoxLayout({
+            style_class: 'screenshot-ui-bottom-right-button-spacer',
+            x_align: Clutter.ActorAlign.START,
+            x_expand: true,
+        });
+
+        this._fileSaveButtonContainer.add_child(this._fileSaveButtonContainerSpacer);
 
         this._showPointerButton = new St.Button({
             style_class: 'screenshot-ui-show-pointer-button',
             icon_name: 'screenshot-ui-show-pointer-symbolic',
             toggle_mode: true,
         });
-        this._showPointerButtonContainer.add_child(this._showPointerButton);
+
+        this._fileSaveButtonContainer.add_child(this._showPointerButton);
 
         this.add_child(new Tooltip(this._showPointerButton, {
             text: _('Show Pointer'),
@@ -1831,8 +1867,11 @@ export const ScreenshotUI = GObject.registerClass({
                 duration: 200,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
+
+            this._saveFileButton.visible = true;
         } else {
             this._shotButton.toggle_mode = true;
+            this._saveFileButton.visible = false;
         }
     }
 
@@ -2283,7 +2322,7 @@ function _storeScreenshot(bytes, pixbuf) {
     const lockdownSettings =
         new Gio.Settings({schema_id: 'org.gnome.desktop.lockdown'});
     const disableSaveToDisk =
-        lockdownSettings.get_boolean('disable-save-to-disk');
+        globalDisableSaveToDisk || lockdownSettings.get_boolean('disable-save-to-disk');
 
     if (!disableSaveToDisk) {
         const dir = Gio.File.new_for_path(GLib.build_filenamev([

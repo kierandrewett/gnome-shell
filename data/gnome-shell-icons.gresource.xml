@@ -30,6 +30,7 @@
     <file preprocess="xml-stripblanks">scalable/actions/screenshooter-symbolic.svg</file>
     <file preprocess="xml-stripblanks">scalable/actions/screenshot-ui-area-symbolic.svg</file>
     <file preprocess="xml-stripblanks">scalable/actions/screenshot-ui-display-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">scalable/actions/screenshot-ui-save-file-symbolic.svg</file>
     <file preprocess="xml-stripblanks">scalable/actions/screenshot-ui-show-pointer-symbolic.svg</file>
     <file preprocess="xml-stripblanks">scalable/actions/screenshot-ui-window-symbolic.svg</file>
     <file preprocess="xml-stripblanks">scalable/actions/screenshot-recorded-symbolic.svg</file>
@@ -68,6 +69,3 @@
     <file preprocess="xml-stripblanks">scalable/status/wellbeing-symbolic.svg</file>
   </gresource>
 </gresources>
-
-
-
