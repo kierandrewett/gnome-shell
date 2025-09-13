@@ -1826,6 +1826,10 @@ export const MessageView = GObject.registerClass({
             'notification-added', () => {
                 const index = this._playerToMessage.size + (group.hasUrgent ? 0 : this._nUrgent);
                 this._moveMessage(group, index);
+            },
+            'destroy', () => {
+                if (this._expandedGroup === group)
+                    this._setExpandedGroup(null).catch(logError);
             }, this);
 
         if (group.hasUrgent)
@@ -1972,7 +1976,13 @@ const FadeEffect = GObject.registerClass({
         if (this._highlightActor === actor)
             return;
 
+        this._highlightActor?.disconnectObject(this);
         this._highlightActor = actor;
+        if (this._highlightActor) {
+            this._highlightActor.connectObject('destroy', () => {
+                this.highlightActor = null;
+            }, this);
+        }
         this.queue_repaint();
 
         this._updateEnabled();
