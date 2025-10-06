@@ -561,6 +561,16 @@ export class ExtensionManager extends Signals.EventEmitter {
         this._onSettingsWritableChanged();
     }
 
+    _queueExtensionsChanged() {
+        if (this._extensionsChangedId)
+            return;
+        this._extensionsChangedId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            delete this._extensionsChangedId;
+            this._onEnabledExtensionsChanged();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     async _onEnabledExtensionsChanged() {
         let newEnabledExtensions = this._getEnabledExtensions();
 
@@ -687,10 +697,10 @@ export class ExtensionManager extends Signals.EventEmitter {
 
     async _loadExtensions() {
         global.settings.connect(`changed::${ENABLED_EXTENSIONS_KEY}`, () => {
-            this._onEnabledExtensionsChanged();
+            this._queueExtensionsChanged();
         });
         global.settings.connect(`changed::${DISABLED_EXTENSIONS_KEY}`, () => {
-            this._onEnabledExtensionsChanged();
+            this._queueExtensionsChanged();
         });
         global.settings.connect(`changed::${DISABLE_USER_EXTENSIONS_KEY}`, () => {
             this._onUserExtensionsEnabledChanged();
