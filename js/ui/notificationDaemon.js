@@ -157,6 +157,8 @@ class FdoNotificationDaemon {
                 hints['image-data'] = hints['icon_data'];
         }
 
+        const pid = hints['x-shell-sender-pid'];
+
         let source, notification;
         if (replacesId !== 0 && this._notifications.has(replacesId)) {
             notification = this._notifications.get(replacesId);
@@ -164,7 +166,6 @@ class FdoNotificationDaemon {
             id = replacesId;
         } else {
             const sender = hints['x-shell-sender'];
-            const pid = hints['x-shell-sender-pid'];
             const appId = hints['desktop-entry'];
             const app = this._getApp(pid, appId, appName);
 
@@ -192,7 +193,7 @@ class FdoNotificationDaemon {
                     notificationClosedReason = NotificationClosedReason.UNDEFINED;
                     break;
                 }
-                this._emitNotificationClosed(id, notificationClosedReason);
+                this._emitNotificationClosed(id, notificationClosedReason).catch(logError);
                 notification.disconnectObject(this);
             });
         }
@@ -214,26 +215,25 @@ class FdoNotificationDaemon {
         notification.disconnectObject(this);
 
         let hasDefaultAction = false;
+        let appInfo = null;
 
         if (actions.length) {
+            appInfo = source.app?.get_app_info() ?? null;
+
             for (let i = 0; i < actions.length - 1; i += 2) {
                 let [actionId, label] = [actions[i], actions[i + 1]];
                 if (actionId === 'default') {
                     hasDefaultAction = true;
                 } else {
-                    notification.addAction(label, () => {
-                        this._emitActivationToken(source, id);
-                        this._emitActionInvoked(id, actionId);
-                    });
+                    notification.addAction(label, () =>
+                        this._activateAction(appInfo, pid, id, actionId).catch(logError));
                 }
             }
         }
 
         if (hasDefaultAction) {
-            notification.connectObject('activated', () => {
-                this._emitActivationToken(source, id);
-                this._emitActionInvoked(id, 'default');
-            }, this);
+            notification.connectObject('activated', () =>
+                this._activateAction(appInfo, pid, id, 'default').catch(logError), this);
         } else {
             notification.connectObject('activated', () => {
                 source.open();
@@ -268,7 +268,10 @@ class FdoNotificationDaemon {
         return invocation.return_value(GLib.Variant.new('(u)', [id]));
     }
 
-    CloseNotification(id) {
+    async CloseNotification(id) {
+        if (this._activationPending)
+            await this._activationPending;
+
         const notification = this._notifications.get(id);
         notification?.destroy(MessageTray.NotificationDestroyedReason.SOURCE_CLOSED);
     }
@@ -297,7 +300,10 @@ class FdoNotificationDaemon {
         ];
     }
 
-    _emitNotificationClosed(id, reason) {
+    async _emitNotificationClosed(id, reason) {
+        if (this._activationPending)
+            await this._activationPending;
+
         this._dbusImpl.emit_signal('NotificationClosed',
             GLib.Variant.new('(uu)', [id, reason]));
     }
@@ -307,12 +313,53 @@ class FdoNotificationDaemon {
             GLib.Variant.new('(us)', [id, action]));
     }
 
-    _emitActivationToken(source, id) {
+    _emitActivationToken(appInfo, id) {
         const context = global.create_app_launch_context(0, -1);
-        const appInfo = source.app?.get_app_info() ?? null;
         const token = context.get_startup_notify_id(appInfo, []);
         this._dbusImpl.emit_signal('ActivationToken',
             GLib.Variant.new('(us)', [id, token]));
+    }
+
+    async _appInfoForPid(pid) {
+        const cmdline = Gio.File.new_for_path(`/proc/${pid}/cmdline`);
+        let [contents] = await cmdline.load_contents_async(null);
+        const decoder = new TextDecoder();
+
+        const args = [];
+        for (let i = 0; contents.length; contents = contents.slice(i)) {
+            const part = contents.slice(0, contents.indexOf(0));
+            const arg = decoder.decode(part);
+            args.push(arg.includes(' ') ? GLib.shell_quote(arg) : arg);
+            i = part.length + 1;
+        }
+
+        return Gio.AppInfo.create_from_commandline(args.join(' '), null,
+            Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION);
+    }
+
+    async _activateAction(appInfo, pid, notificationId, actionId) {
+        if (this._activationPending)
+            await this._activationPending;
+
+        const {promise, resolver} = Promise.withResolvers();
+        this._activationPending = promise;
+        const activationDone = () => {
+            this._activationPending = null;
+            resolver();
+        };
+
+        if (!appInfo) {
+            try {
+                appInfo = await this._appInfoForPid(pid);
+            } catch (e) {
+                logError(e);
+            }
+        }
+
+        this._emitActivationToken(appInfo, notificationId);
+        this._emitActionInvoked(notificationId, actionId);
+
+        activationDone();
     }
 }
 
