@@ -60,22 +60,6 @@ class AspectContainer extends St.Widget {
 
         return [min, nat];
     }
-
-    vfunc_allocate(box) {
-        if (box.get_width() > 0 && box.get_height() > 0) {
-            let sizeRatio = box.get_width() / box.get_height();
-            if (sizeRatio >= this._ratio) {
-                /* Restrict horizontally */
-                let width = box.get_height() * this._ratio;
-                let diff = box.get_width() - width;
-
-                box.x1 += Math.floor(diff / 2);
-                box.x2 -= Math.ceil(diff / 2);
-            }
-        }
-
-        super.vfunc_allocate(box);
-    }
 });
 
 const KeyContainer = GObject.registerClass(
@@ -1293,6 +1277,7 @@ export const Keyboard = GObject.registerClass({
         this._aspectContainer = new AspectContainer({
             layout_manager: new Clutter.BinLayout(),
             y_expand: true,
+            x_expand: true,
         });
         this.add_child(this._aspectContainer);
 
