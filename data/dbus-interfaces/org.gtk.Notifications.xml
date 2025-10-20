@@ -1,6 +1,7 @@
 <node>
   <interface name="org.gtk.Notifications">
     <method name="AddNotification">
+      <annotation name="org.gtk.GDBus.C.UnixFD" value="true"/>
       <arg name="app_id" type="s" direction="in"/>
       <arg name="id" type="s" direction="in"/>
       <arg name="notification" type="a{sv}" direction="in"/>

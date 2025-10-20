@@ -199,15 +199,18 @@ class FdoNotificationDaemon {
 
         const gicon = this._imageForNotificationData(hints);
 
-        const soundFile = 'sound-file' in hints
-            ? Gio.File.new_for_path(hints['sound-file']) : null;
+        let sound;
+        if ('sound-file' in hints)
+            sound = MessageTray.Sound.newForFile(Gio.File.new_for_path(hints['sound-file']));
+        else if ('sound-name' in hints)
+            sound = MessageTray.Sound.newForName(hints['sound-name']);
 
         notification.set({
             title: summary,
             body,
             gicon,
             useBodyMarkup: true,
-            sound: new MessageTray.Sound(soundFile, hints['sound-name']),
+            sound,
             acknowledged: false,
         });
         notification.clearActions();
@@ -410,31 +413,40 @@ const GtkNotificationDaemonNotification = GObject.registerClass(
 class GtkNotificationDaemonNotification extends MessageTray.Notification {
     constructor(source, id, notification) {
         super({source});
-        this._serialized = GLib.Variant.new('a{sv}', notification);
-        this.id = id;
 
+        this.id = id;
+        this.update(notification);
+    }
+
+    update(notification) {
         const {
             title,
             body,
+            'markup-body': markupBody,
             icon: gicon,
             urgent,
             priority,
             buttons,
+            sound,
             'default-action': defaultAction,
             'default-action-target': defaultActionTarget,
+            'display-hint': displayHint,
             timestamp: time,
         } = notification;
 
-        if (priority) {
-            let urgency = PRIORITY_URGENCY_MAP[priority.unpack()];
-            this.urgency = urgency !== undefined ? urgency : MessageTray.Urgency.NORMAL;
-        } else if (urgent) {
-            this.urgency = urgent.unpack()
-                ? MessageTray.Urgency.CRITICAL
-                : MessageTray.Urgency.NORMAL;
-        } else {
-            this.urgency = MessageTray.Urgency.NORMAL;
-        }
+        const urgency = PRIORITY_URGENCY_MAP[priority?.unpack()] ??
+                      urgent?.unpack() ? MessageTray.Urgency.CRITICAL : MessageTray.Urgency.NORMAL;
+
+        this.set({
+            title: title.unpack(),
+            body: markupBody?.unpack() ?? body?.unpack() ?? null,
+            useBodyMarkup: !!markupBody,
+            gicon,
+            sound,
+            datetime: time
+                ? GLib.DateTime.new_from_unix_local(time.unpack()) : null,
+            urgency,
+        });
 
         if (buttons) {
             buttons.deepUnpack().forEach(button => {
@@ -444,17 +456,39 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
             });
         }
 
+        let showOnLockscreen = true;
+        let showContentOnLockscreen = true;
+        if (displayHint) {
+            for (const hint of displayHint.deepUnpack()) {
+                if (hint === 'transient')
+                    this.displayHint |= MessageTray.DisplayHint.TRANSIENT;
+                else if (hint === 'tray')
+                    this.displayHint |= MessageTray.DisplayHint.NO_BANNER;
+                else if (hint === 'persistent')
+                    this.displayHint |= MessageTray.DisplayHint.PERSISTENT;
+                else if (hint === 'resident')
+                    this.displayHint |= MessageTray.DisplayHint.RESIDENT;
+                else if (hint === 'hide-on-lockscreen')
+                    showOnLockscreen = false;
+                else if (hint === 'hide-content-on-lockscreen')
+                    showContentOnLockscreen = false;
+            }
+        }
+
+        if (showOnLockscreen) {
+            if (showContentOnLockscreen)
+                this.displayHint |= MessageTray.DisplayHint.SHOW_CONTENT_ON_LOCKSCREEN;
+            else
+                this.displayHint |= MessageTray.DisplayHint.SHOW_ON_LOCKSCREEN;
+        }
+
+        // FIXME: serialize icon
+        delete notification.icon;
+        // FIXME: serialize sound
+        delete notification.sound;
+        this._serialized = GLib.Variant.new('a{sv}', notification);
         this._defaultAction = defaultAction?.unpack();
         this._defaultActionTarget = defaultActionTarget;
-
-        this.set({
-            title: title.unpack(),
-            body: body?.unpack(),
-            gicon: gicon
-                ? Gio.icon_deserialize(gicon) : null,
-            datetime: time
-                ? GLib.DateTime.new_from_unix_local(time.unpack()) : null,
-        });
     }
 
     _activateAction(actionId, target) {
@@ -658,7 +692,37 @@ class GtkNotificationDaemon {
         global.set_persistent_state('notifications', new GLib.Variant('a(sa(sv))', sources));
     }
 
-    AddNotificationAsync(params, invocation) {
+    _parseIcon(icon, unixFdList) {
+        if ('file-descriptor' in icon && unixFdList instanceof Gio.UnixFDList) {
+            const fd = unixFdList.get(icon['file-descriptor']);
+            if (fd > -1) {
+                const file = Shell.util_create_file_from_fd(fd);
+                return Gio.FileIcon.new(file);
+            }
+        }
+
+        return Gio.icon_deserialize(icon);
+    }
+
+    _parseSound(sound, unixFdList) {
+        if (!sound || sound === 'silent')
+            return null;
+
+        if (sound === 'default')
+            return Sound.newForName('message');
+
+        if ('file-descriptor' in sound && unixFdList instanceof Gio.UnixFDList) {
+            const fd = unixFdList.get(sound['file-descriptor']);
+            if (fd > -1) {
+                const file = Shell.util_create_file_from_fd(fd);
+                return MessageTray.Sound.newForFile(file);
+            }
+        }
+
+        return null;
+    }
+
+    AddNotificationAsync(params, invocation, unixFDList) {
         let [appId, notificationId, notificationSerialized] = params;
 
         let source;
@@ -674,13 +738,28 @@ class GtkNotificationDaemon {
             throw e;
         }
 
-        let timestamp = GLib.DateTime.new_now_local().to_unix();
+        const timestamp = GLib.DateTime.new_now_local().to_unix();
         notificationSerialized['timestamp'] = new GLib.Variant('x', timestamp);
+        const showAsNew = notificationSerialized['display-hint']?.deepUnpack().some(hint => hint === 'show-as-new');
+        const oldNotification = source._notifications[notificationId];
 
-        const notification = new GtkNotificationDaemonNotification(source,
-            notificationId,
-            notificationSerialized);
-        source.addNotification(notification);
+        const icon = this._parseIcon(notificationSerialized['icon']?.deepUnpack(), unixFDList);
+        notificationSerialized['icon'] = icon;
+
+        const sound = this._parseSound(notificationSerialized['sound']?.deepUnpack(), unixFDList);
+        notificationSerialized['sound'] = sound;
+
+        if (showAsNew || !oldNotification) {
+            const notification = new GtkNotificationDaemonNotification(
+                source,
+                notificationId,
+                notificationSerialized
+            );
+
+            source.addNotification(notification);
+        } else {
+            oldNotification.update(notificationSerialized);
+        }
 
         invocation.return_value(null);
     }
