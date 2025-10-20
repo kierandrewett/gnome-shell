@@ -708,16 +708,24 @@ export const SearchResultsView = GObject.registerClass({
         this._updateResults(provider, results);
     }
 
-    _doSearch() {
+    async _doSearch() {
         this._startingSearch = false;
 
         let previousResults = this._results;
         this._results = {};
 
-        this._providers.forEach(provider => {
+        const promises = [];
+        for (const provider of this._providers) {
             let previousProviderResults = previousResults[provider.id];
-            this._doProviderSearch(provider, previousProviderResults);
-        });
+            // We never want to wait on the whole search to finish (this may take ages),
+            // but it is a useful notion to know that the application search (local, quick)
+            // has completed.
+            if (provider instanceof AppDisplay.AppSearchProvider)
+                promises.push(this._doProviderSearch(provider, previousProviderResults));
+            else
+                this._doProviderSearch(provider, previousProviderResults);
+        }
+        await Promise.all(promises);
 
         this._updateSearchProgress();
 
@@ -726,7 +734,9 @@ export const SearchResultsView = GObject.registerClass({
 
     _onSearchTimeout() {
         this._searchTimeoutId = 0;
-        this._doSearch();
+        this._currentSearch = this._doSearch().then(() => {
+            delete this._currentSearch;
+        });
         return GLib.SOURCE_REMOVE;
     }
 
@@ -864,10 +874,15 @@ export const SearchResultsView = GObject.registerClass({
         });
     }
 
-    activateDefault() {
-        // If we have a search queued up, force the search now.
-        if (this._searchTimeoutId > 0)
-            this._doSearch();
+    async activateDefault(shouldWaitForSearchComplete = false) {
+        if (shouldWaitForSearchComplete) {
+            // If we have a search queued up but not running, trigger the search now.
+            // Otherwise, if there's a running/pending search, await it.
+            if (this._searchTimeoutId > 0)
+                await this._doSearch();
+            else if (this._currentSearch)
+                await this._currentSearch;
+        }
 
         if (this._defaultResult)
             this._defaultResult.activate();
