@@ -10,10 +10,8 @@ import St from 'gi://St';
 
 import * as AltTab from './altTab.js';
 import * as AppFavorites from './appFavorites.js';
-import * as Dialog from './dialog.js';
 import * as WorkspaceSwitcherPopup from './workspaceSwitcherPopup.js';
 import * as InhibitShortcutsDialog from './inhibitShortcutsDialog.js';
-import * as ModalDialog from './modalDialog.js';
 import * as WindowMenu from './windowMenu.js';
 import * as PadOsd from './padOsd.js';
 import * as CloseDialog from './closeDialog.js';
@@ -37,91 +35,12 @@ const DIM_BRIGHTNESS = -0.3;
 const DIM_TIME = 500;
 const UNDIM_TIME = 250;
 
-const ONE_SECOND = 1000; // in ms
-
 const MIN_NUM_WORKSPACES = 2;
 
 const WINDOW_DIMMER_EFFECT_NAME = 'gnome-shell-window-dimmer';
 
 Gio._promisify(Shell, 'util_start_systemd_unit');
 Gio._promisify(Shell, 'util_stop_systemd_unit');
-
-const DisplayChangeDialog = GObject.registerClass(
-class DisplayChangeDialog extends ModalDialog.ModalDialog {
-    _init(wm) {
-        super._init();
-
-        this._wm = wm;
-
-        const monitorManager = global.backend.get_monitor_manager();
-        this._countDown = monitorManager.get_display_configuration_timeout();
-
-        // Translators: This string should be shorter than 30 characters
-        let title = _('Keep these display settings?');
-        let description = this._formatCountDown();
-
-        this._content = new Dialog.MessageDialogContent({title, description});
-        this.contentLayout.add_child(this._content);
-
-        /* Translators: this and the following message should be limited in length,
-           to avoid ellipsizing the labels.
-        */
-        this._cancelButton = this.addButton({
-            label: _('Revert Settings'),
-            action: this._onFailure.bind(this),
-            key: Clutter.KEY_Escape,
-        });
-        this._okButton = this.addButton({
-            label: _('Keep Changes'),
-            action: this._onSuccess.bind(this),
-            default: true,
-        });
-
-        this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ONE_SECOND, this._tick.bind(this));
-        GLib.Source.set_name_by_id(this._timeoutId, '[gnome-shell] this._tick');
-    }
-
-    close(timestamp) {
-        if (this._timeoutId > 0) {
-            GLib.source_remove(this._timeoutId);
-            this._timeoutId = 0;
-        }
-
-        super.close(timestamp);
-    }
-
-    _formatCountDown() {
-        const fmt = ngettext(
-            'Settings changes will revert in %d second',
-            'Settings changes will revert in %d seconds',
-            this._countDown);
-        return fmt.format(this._countDown);
-    }
-
-    _tick() {
-        this._countDown--;
-
-        if (this._countDown === 0) {
-            /* mutter already takes care of failing at timeout */
-            this._timeoutId = 0;
-            this.close();
-            return GLib.SOURCE_REMOVE;
-        }
-
-        this._content.description = this._formatCountDown();
-        return GLib.SOURCE_CONTINUE;
-    }
-
-    _onFailure() {
-        this._wm.complete_display_change(false);
-        this.close();
-    }
-
-    _onSuccess() {
-        this._wm.complete_display_change(true);
-        this.close();
-    }
-});
 
 export const WindowDimmer = GObject.registerClass(
 class WindowDimmer extends Clutter.BrightnessContrastEffect {
@@ -533,7 +452,6 @@ export class WindowManager {
         this._shellwm.connect('map', this._mapWindow.bind(this));
         this._shellwm.connect('destroy', this._destroyWindow.bind(this));
         this._shellwm.connect('filter-keybinding', this._filterKeybinding.bind(this));
-        this._shellwm.connect('confirm-display-change', this._confirmDisplayChange.bind(this));
         this._shellwm.connect('create-close-dialog', this._createCloseDialog.bind(this));
         this._shellwm.connect('create-inhibit-shortcuts-dialog', this._createInhibitShortcutsDialog.bind(this));
 
@@ -1900,11 +1818,6 @@ export class WindowManager {
             });
 
         return Clutter.EVENT_STOP;
-    }
-
-    _confirmDisplayChange() {
-        let dialog = new DisplayChangeDialog(this._shellwm);
-        dialog.open();
     }
 
     _createCloseDialog(shellwm, window) {

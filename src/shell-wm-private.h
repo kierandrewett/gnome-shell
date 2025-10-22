@@ -50,8 +50,6 @@ void _shell_wm_show_window_menu_for_rect (ShellWM             *wm,
 gboolean _shell_wm_filter_keybinding (ShellWM             *wm,
                                       MetaKeyBinding      *binding);
 
-void _shell_wm_confirm_display_change (ShellWM            *wm);
-
 MetaCloseDialog * _shell_wm_create_close_dialog (ShellWM     *wm,
                                                  MetaWindow  *window);
 
