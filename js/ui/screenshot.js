@@ -2280,8 +2280,12 @@ function _storeScreenshot(bytes, pixbuf) {
 
     const lockdownSettings =
         new Gio.Settings({schema_id: 'org.gnome.desktop.lockdown'});
+    const screenshotSettings =
+        new Gio.Settings({schema_id: 'org.gnome.shell.screenshot'});
+
     const disableSaveToDisk =
-        lockdownSettings.get_boolean('disable-save-to-disk');
+        lockdownSettings.get_boolean('disable-save-to-disk') ||
+        !screenshotSettings.get_boolean('save-to-disk');
 
     if (!disableSaveToDisk) {
         const dir = Gio.File.new_for_path(GLib.build_filenamev([

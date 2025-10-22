@@ -373,4 +373,15 @@
       <default>[]</default>
     </key>
   </schema>
+
+  <schema id="org.gnome.shell.screenshot" path="/org/gnome/shell/screenshot/"
+          gettext-domain="@GETTEXT_PACKAGE@">
+    <key name="save-to-disk" type="b">
+      <summary>Save screenshots to disk</summary>
+      <description>
+        Whether to save screenshots to disk automatically when they are taken
+      </description>
+      <default>true</default>
+    </key>
+  </schema>
 </schemalist>
