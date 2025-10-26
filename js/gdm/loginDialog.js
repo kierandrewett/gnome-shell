@@ -312,6 +312,11 @@ const UserList = GObject.registerClass({
     numItems() {
         return this._items.size;
     }
+
+    getFirstItem() {
+        const [first] = this._items.values();
+        return first;
+    }
 });
 
 const SessionMenuButton = GObject.registerClass({
@@ -1070,7 +1075,10 @@ export const LoginDialog = GObject.registerClass({
             this._nextSignalId = 0;
         }
 
-        if (previousUser && beginRequest === AuthPrompt.BeginRequestType.REUSE_USERNAME) {
+        const onlyItem = this._userList.getFirstItem();
+        if (onlyItem && this._userList.numItems() === 1) {
+            this._onUserListActivated(onlyItem);
+        } else if (previousUser && beginRequest === AuthPrompt.BeginRequestType.REUSE_USERNAME) {
             this._user = previousUser;
             this._authPrompt.setUser(this._user);
             this._authPrompt.begin({userName: previousUser.get_user_name()});
