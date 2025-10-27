@@ -73,19 +73,54 @@ class WorkspaceGroup extends Clutter.Actor {
         return !isSticky && window.located_on_workspace(this._workspace);
     }
 
+    _syncClones(windowActors) {
+        for (const windowActor of windowActors) {
+            if (!this._windowRecords.has(windowActor)) {
+                const newClone = this._createClone(windowActor);
+                this.add_child(newClone);
+            }
+        }
+
+        for (const [windowActor, clone] of this._windowRecords) {
+            if (!windowActors.includes(windowActor)) {
+                if (this._isDesktopWindow(windowActor.meta_window))
+                    continue;
+                clone.destroy();
+                this._windowRecords.delete(windowActor);
+            }
+        }
+    }
+
     _syncStacking() {
         const windowActors = global.get_window_actors().filter(w =>
             this._shouldShowWindow(w.meta_window));
 
+        this._syncClones(windowActors);
+
         let lastRecord;
         const bottomActor = this._background ?? null;
 
-        for (const windowActor of windowActors) {
-            const record = this._windowRecords.find(r => r.windowActor === windowActor);
+        try {
+            for (const windowActor of windowActors) {
+                if (!this._windowRecords.has(windowActor))
+                    continue;
 
-            this.set_child_above_sibling(record.clone,
-                lastRecord ? lastRecord.clone : bottomActor);
-            lastRecord = record;
+                const clone = this._windowRecords.get(windowActor);
+
+                if (!clone)
+                    continue;
+
+                clone.set_position(
+                    windowActor.x - this._monitor.x,
+                    windowActor.y - this._monitor.y
+                );
+
+                this.set_child_above_sibling(clone,
+                    lastRecord ? lastRecord : bottomActor);
+                lastRecord = clone;
+            }
+        } catch (e) {
+            logError(e, 'WorkspaceGroup syncStacking failed');
         }
     }
 
