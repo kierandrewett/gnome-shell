@@ -45,7 +45,7 @@ class WorkspaceGroup extends Clutter.Actor {
 
         this.connect('destroy', this._onDestroy.bind(this));
         global.display.connectObject('restacked',
-            this._syncStacking.bind(this), this);
+            this._updateWorkspace.bind(this), this);
     }
 
     get workspace() {
@@ -73,11 +73,30 @@ class WorkspaceGroup extends Clutter.Actor {
         return !isSticky && window.located_on_workspace(this._workspace);
     }
 
+    _updateWorkspace() {
+        const windowActors = global.get_window_actors().filter(w =>
+            this._shouldShowWindow(w.meta_window));
+
+        try {
+            this._syncClones(windowActors);
+            this._syncStacking(windowActors);
+        } catch (e) {
+            logError(e, '[WorkspaceGroup] updateWorkspace failed');
+        }
+    }
+
     _syncClones(windowActors) {
         for (const windowActor of windowActors) {
             if (!this._windowRecords.has(windowActor)) {
                 const newClone = this._createClone(windowActor);
                 this.add_child(newClone);
+            } else {
+                const clone = this._windowRecords.get(windowActor);
+                const newx = windowActor.x - this._monitor.x;
+                const newy = windowActor.y - this._monitor.y;
+                if (clone.x === newx && clone.y === newy)
+                    continue;
+                clone.set_position(newx, newy);
             }
         }
 
@@ -86,41 +105,28 @@ class WorkspaceGroup extends Clutter.Actor {
                 if (this._isDesktopWindow(windowActor.meta_window))
                     continue;
                 clone.destroy();
-                this._windowRecords.delete(windowActor);
+                // Removal from _windowRecords is handled in the destroy signal
             }
         }
     }
 
-    _syncStacking() {
-        const windowActors = global.get_window_actors().filter(w =>
-            this._shouldShowWindow(w.meta_window));
-
-        this._syncClones(windowActors);
-
+    _syncStacking(windowActors) {
         let lastRecord;
         const bottomActor = this._background ?? null;
 
-        try {
-            for (const windowActor of windowActors) {
-                if (!this._windowRecords.has(windowActor))
-                    continue;
+        for (const windowActor of windowActors) {
+            const clone = this._windowRecords.get(windowActor);
 
-                const clone = this._windowRecords.get(windowActor);
-
-                if (!clone)
-                    continue;
-
-                clone.set_position(
-                    windowActor.x - this._monitor.x,
-                    windowActor.y - this._monitor.y
-                );
-
-                this.set_child_above_sibling(clone,
-                    lastRecord ? lastRecord : bottomActor);
-                lastRecord = clone;
+            if (!clone) {
+                const e = new Error(
+                    '[WorkspaceGroup] _syncStacking: missing clone for windowActor');
+                logError(e);
+                continue;
             }
-        } catch (e) {
-            logError(e, 'WorkspaceGroup syncStacking failed');
+
+            this.set_child_above_sibling(clone,
+                lastRecord ? lastRecord : bottomActor);
+            lastRecord = clone;
         }
     }
 
