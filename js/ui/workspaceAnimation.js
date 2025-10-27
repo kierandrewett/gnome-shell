@@ -26,7 +26,7 @@ class WorkspaceGroup extends Clutter.Actor {
         this._workspace = workspace;
         this._monitor = monitor;
         this._movingWindow = movingWindow;
-        this._windowRecords = [];
+        this._windowRecords = new Map();
 
         if (this._workspace) {
             this._background = new Meta.BackgroundGroup();
