@@ -114,28 +114,32 @@ class WorkspaceGroup extends Clutter.Actor {
     }
 
     _createClone(windowActor) {
+        if (this._windowRecords.has(windowActor))
+            return this._windowRecords.get(windowActor);
+
         const clone = new Clutter.Clone({
             source: windowActor,
             x: windowActor.x - this._monitor.x,
             y: windowActor.y - this._monitor.y,
         });
 
-        const record = {windowActor, clone};
+        this._windowRecords.set(windowActor, clone);
 
         windowActor.connectObject('destroy', () => {
             clone.destroy();
-            this._windowRecords.splice(this._windowRecords.indexOf(record), 1);
+            this._windowRecords.delete(windowActor);
         }, this);
 
-        this._windowRecords.push(record);
         return clone;
     }
 
     _removeWindows() {
-        for (const record of this._windowRecords)
-            record.clone.destroy();
+        for (const [windowActor, clone] of this._windowRecords) {
+            clone.destroy();
+            this._windowRecords.delete(windowActor);
+        }
 
-        this._windowRecords = [];
+        this._windowRecords = new Map();
     }
 
     _onDestroy() {
