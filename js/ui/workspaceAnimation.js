@@ -41,11 +41,11 @@ class WorkspaceGroup extends Clutter.Actor {
             this._createDesktopWindows();
         }
 
-        this._createWindows();
-
         this.connect('destroy', this._onDestroy.bind(this));
         global.display.connectObject('restacked',
             this._updateWorkspace.bind(this), this);
+
+        this._updateWorkspace();
     }
 
     get workspace() {
@@ -142,16 +142,11 @@ class WorkspaceGroup extends Clutter.Actor {
 
     _createDesktopWindows() {
         const desktopActors = global.get_window_actors().filter(w => {
-            return this._isDesktopWindow(w.meta_window) && this._windowIsOnThisMonitor(w.meta_window);
+            return this._isDesktopWindow(w.meta_window) &&
+                this._windowIsOnThisMonitor(w.meta_window);
         });
-        desktopActors.map(a => this._createClone(a)).forEach(clone => this._background.add_child(clone));
-    }
-
-    _createWindows() {
-        const windowActors = global.get_window_actors().filter(w =>
-            this._shouldShowWindow(w.meta_window));
-
-        windowActors.map(a => this._createClone(a)).forEach(clone => this.add_child(clone));
+        desktopActors.map(a => this._createClone(a))
+        .forEach(clone => this._background.add_child(clone));
     }
 
     _createClone(windowActor) {
