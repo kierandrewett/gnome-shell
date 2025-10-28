@@ -79,7 +79,8 @@ class WorkspaceGroup extends Clutter.Actor {
 
         try {
             this._syncClones(windowActors);
-            this._syncStacking(windowActors);
+            const windowRecordSnapshot = new Map(this._windowRecords);
+            this._syncStacking(windowActors, windowRecordSnapshot);
         } catch (e) {
             logError(e, '[WorkspaceGroup] updateWorkspace failed');
         }
@@ -110,16 +111,16 @@ class WorkspaceGroup extends Clutter.Actor {
         }
     }
 
-    _syncStacking(windowActors) {
+    _syncStacking(windowActors, windowRecordSnapshot) {
         let lastRecord;
         const bottomActor = this._background ?? null;
 
         for (const windowActor of windowActors) {
-            const clone = this._windowRecords.get(windowActor);
+            const clone = windowRecordSnapshot.get(windowActor);
 
             if (!clone) {
                 const e = new Error(
-                    '[WorkspaceGroup] _syncStacking: missing clone for windowActor');
+                    '[WorkspaceGroup] _syncStacking: missing windowActor/clone');
                 logError(e);
                 continue;
             }
