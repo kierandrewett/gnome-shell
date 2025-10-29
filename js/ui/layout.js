@@ -490,10 +490,11 @@ export const LayoutManager = GObject.registerClass({
         BackgroundMenu.addBackgroundMenu(bgManager.backgroundActor, this);
     }
 
-    _createBackgroundManager(monitorIndex) {
+    _createBackgroundManager(monitorIndex, cancellable) {
         const bgManager = new Background.BackgroundManager({
             container: this._backgroundGroup,
             layoutManager: this,
+            cancellable,
             monitorIndex,
         });
 
@@ -546,7 +547,8 @@ export const LayoutManager = GObject.registerClass({
         try {
             const waitLoadedPromises = [];
             this.monitors.forEach(monitor => {
-                const bgManager = this._createBackgroundManager(monitor.index);
+                const bgManager = this._createBackgroundManager(monitor.index,
+                    cancellable);
                 this._bgManagers.push(bgManager);
                 waitLoadedPromises.push(waitLoaded(bgManager));
 
