@@ -47,6 +47,7 @@ class WorkspaceGroup extends Clutter.Actor {
             this._updateWorkspace.bind(this), this);
 
         this._updateWorkspace();
+        console.log('[workspace-switch] WorkspaceGroup created for workspace ');
     }
 
     get workspace() {
@@ -81,6 +82,7 @@ class WorkspaceGroup extends Clutter.Actor {
         try {
             this._syncClones(windowActors);
             const windowRecordSnapshot = new Map(this._windowRecords);
+            console.log(`[workspace-switch] update sync called  @ ${Date.now()}`);
             this._syncStacking(windowActors, windowRecordSnapshot);
         } catch (e) {
             logError(e, '[WorkspaceGroup] updateWorkspace failed');
@@ -464,6 +466,7 @@ export class WorkspaceAnimationController {
         const fromWs = global.workspace_manager.get_workspace_by_index(from);
         const toWs = global.workspace_manager.get_workspace_by_index(to);
 
+        log(`[workspace-switch] start from ${from} -> ${to} @ ${Date.now()}`);
         // Prepare monitor animations and populate animations[]
         const animations = [];
         for (const monitorGroup of this._switchData.monitors) {
@@ -521,6 +524,7 @@ export class WorkspaceAnimationController {
             this._swipeTracker.enabled = true;
             this._finishWorkspaceSwitch(this._switchData);
             onComplete();
+            log(`[workspace-switch] finished @ ${Date.now()}`);
         });
     }
 
