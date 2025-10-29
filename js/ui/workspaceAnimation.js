@@ -511,6 +511,11 @@ export class WorkspaceAnimationController {
         ]).then(value => {
             if (value === 'animationComplete' && watchdogId)
                 GLib.source_remove(watchdogId);
+
+            if (value === 'animationFailed')
+                logError(new Error('Workspace switch animation failed'));
+            else if (value === 'animationTimeout')
+                logError(new Error('Workspace switch animation timed out'));
         }).finally(() => {
             this._switchData.inProgress = false;
             this._swipeTracker.enabled = true;
