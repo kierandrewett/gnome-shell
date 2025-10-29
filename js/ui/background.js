@@ -149,12 +149,12 @@ class BackgroundCache extends Signals.EventEmitter {
         this._animations = {};
     }
 
-    monitorFile(file) {
+    monitorFile(file, cancellable) {
         const key = file.hash();
         if (this._fileMonitors[key])
             return;
 
-        const monitor = file.monitor(Gio.FileMonitorFlags.NONE, null);
+        const monitor = file.monitor(Gio.FileMonitorFlags.NONE, cancellable);
         monitor.connect('changed',
             (obj, theFile, otherFile, eventType) => {
                 // Ignore CHANGED and CREATED events, since in both cases
@@ -172,6 +172,7 @@ class BackgroundCache extends Signals.EventEmitter {
             file: null,
             settingsSchema: null,
             onLoaded: null,
+            cancellable: null,
         });
 
         let animation = this._animations[params.settingsSchema];
@@ -188,7 +189,7 @@ class BackgroundCache extends Signals.EventEmitter {
 
         animation = new Animation({file: params.file});
 
-        animation.load_async(null, () => {
+        animation.load_async(params.cancellable, () => {
             this._animations[params.settingsSchema] = animation;
 
             if (params.onLoaded) {
@@ -246,6 +247,7 @@ const Background = GObject.registerClass({
             settings: null,
             file: null,
             style: null,
+            cancellable: null,
         });
 
         super._init({meta_display: global.display});
@@ -256,7 +258,7 @@ const Background = GObject.registerClass({
         this._monitorIndex = params.monitorIndex;
         this._layoutManager = params.layoutManager;
         this._fileWatches = {};
-        this._cancellable = new Gio.Cancellable();
+        this._cancellable = params.cancellable;
         this.isLoaded = false;
 
         this._interfaceSettings = new Gio.Settings({schema_id: INTERFACE_SCHEMA});
@@ -286,7 +288,6 @@ const Background = GObject.registerClass({
     }
 
     destroy() {
-        this._cancellable.cancel();
         this._removeAnimationTimeout();
 
         let i;
@@ -369,7 +370,7 @@ const Background = GObject.registerClass({
         if (this._fileWatches[key])
             return;
 
-        this._cache.monitorFile(file);
+        this._cache.monitorFile(file, this._cancellable);
         const signalId = this._cache.connect('file-changed',
             (cache, changedFile) => {
                 if (changedFile.equal(file)) {
@@ -462,6 +463,7 @@ const Background = GObject.registerClass({
     _loadAnimation(file) {
         this._cache.getAnimation({
             file,
+            cancellable: this._cancellable,
             settingsSchema: this._settings.schema_id,
             onLoaded: animation => {
                 this._animation = animation;
@@ -582,7 +584,7 @@ class BackgroundSource {
         }
     }
 
-    getBackground(monitorIndex) {
+    getBackground(monitorIndex, cancellable) {
         let file = null;
         let style;
 
@@ -620,6 +622,7 @@ class BackgroundSource {
                 settings: this._settings,
                 file,
                 style,
+                cancellable,
             });
 
             background._changedId = background.connect('bg-changed', () => {
@@ -698,6 +701,7 @@ export class BackgroundManager extends Signals.EventEmitter {
             controlPosition: true,
             settingsSchema: BACKGROUND_SCHEMA,
             useContentSize: true,
+            cancellable: null,
         });
 
         const cache = getBackgroundCache();
@@ -710,12 +714,16 @@ export class BackgroundManager extends Signals.EventEmitter {
         this._monitorIndex = params.monitorIndex;
         this._controlPosition = params.controlPosition;
         this._useContentSize = params.useContentSize;
+        this._cancellable = params.cancellable ?? new Gio.Cancellable();
 
         this.backgroundActor = this._createBackgroundActor();
         this._newBackgroundActor = null;
     }
 
     destroy() {
+        this._cancellable?.cancel();
+        this._cancellable = null;
+
         const cache = getBackgroundCache();
         cache.releaseBackgroundSource(this._settingsSchema);
         this._backgroundSource = null;
@@ -785,7 +793,8 @@ export class BackgroundManager extends Signals.EventEmitter {
     }
 
     _createBackgroundActor() {
-        const background = this._backgroundSource.getBackground(this._monitorIndex);
+        const background = this._backgroundSource.getBackground(this._monitorIndex,
+            this._cancellable);
         const backgroundActor = new Meta.BackgroundActor({
             meta_display: global.display,
             monitor: this._monitorIndex,
