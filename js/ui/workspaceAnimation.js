@@ -3,6 +3,7 @@ import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import GLib from 'gi://GLib';
 
 import * as Background from './background.js';
 import * as Layout from './layout.js';
@@ -463,25 +464,59 @@ export class WorkspaceAnimationController {
         const fromWs = global.workspace_manager.get_workspace_by_index(from);
         const toWs = global.workspace_manager.get_workspace_by_index(to);
 
+        // Prepare monitor animations and populate animations[]
+        const animations = [];
         for (const monitorGroup of this._switchData.monitors) {
             monitorGroup.progress = monitorGroup.getWorkspaceProgress(fromWs);
-            const progress = monitorGroup.getWorkspaceProgress(toWs);
+            const targetProgress = monitorGroup.getWorkspaceProgress(toWs);
 
-            const params = {
-                duration: WINDOW_ANIMATION_TIME,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            const p = () => {
+                return new Promise(resolve => {
+                    const params = {
+                        duration: WINDOW_ANIMATION_TIME,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                        onComplete: () => {
+                            resolve();
+                        },
+                    };
+                    monitorGroup
+                    .ease_property('progress', targetProgress, params);
+                });
             };
-
-            if (monitorGroup.index === Main.layoutManager.primaryIndex) {
-                params.onComplete = () => {
-                    this._finishWorkspaceSwitch(this._switchData);
-                    onComplete();
-                    this._swipeTracker.enabled = true;
-                };
-            }
-
-            monitorGroup.ease_property('progress', progress, params);
+            animations.push(p);
         }
+
+        const doAnimation = () => {
+            return Promise.all(animations.map(a => a()))
+            .then(() => 'animationComplete');
+        };
+
+        // Watchdog
+        let watchdogId;
+        const timeoutMs = WINDOW_ANIMATION_TIME + 100;
+        const runWatchdog = () => {
+            return new Promise(resolve => {
+                watchdogId =
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, timeoutMs, () => {
+                        resolve('animationTimeout');
+                        return GLib.SOURCE_REMOVE;
+                    });
+            });
+        };
+
+        // Finalize and perform animation
+        Promise.race([
+            doAnimation(),
+            runWatchdog(),
+        ]).then(value => {
+            if (value === 'animationComplete' && watchdogId)
+                GLib.source_remove(watchdogId);
+        }).finally(() => {
+            this._switchData.inProgress = false;
+            this._swipeTracker.enabled = true;
+            this._finishWorkspaceSwitch(this._switchData);
+            onComplete();
+        });
     }
 
     canHandleScrollEvent(event) {
