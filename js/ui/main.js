@@ -347,8 +347,18 @@ async function _initializeUI() {
     if (automationScript) {
         Scripting = await import('./scripting.js');
         perfModule = await import(automationScript.get_uri());
-        if (perfModule.init)
-            perfModule.init();
+
+        function initErrorHandler(e) {
+            logError(e, 'Script init failed');
+            Meta.exit(Meta.ExitCode.ERROR);
+            global.context.terminate();
+        };
+
+        try {
+            perfModule.init?.()?.catch(initErrorHandler);
+        } catch (e) {
+            initErrorHandler(e);
+        }
     }
 
     layoutManager.connect('startup-complete', () => {
