@@ -137,6 +137,8 @@ export function finish() {
     expectEqual(global.stage.width, expectedScreenWidth, 'Stage Width');
     expectEqual(global.stage.height, expectedScreenHeight, 'Stage Height');
 
+    expectEqual(Main.layoutManager.uiGroup.width, expectedScreenWidth, 'UI Group Width');
+    expectEqual(Main.layoutManager.uiGroup.height, expectedScreenHeight, 'UI Group Height');
     expectEqual(Main.layoutManager.uiGroup.scaleX, 1, 'UI Group X scale');
     expectEqual(Main.layoutManager.uiGroup.scaleY, 1, 'UI Group Y scale');
     expect(() => Main.layoutManager.uiGroup.visible);
@@ -168,6 +170,8 @@ export function finish() {
 
     expect(() => Main.overview.visible);
     expect(() => Main.layoutManager.overviewGroup.visible);
+    expectEqual(Main.layoutManager.overviewGroup.width, expectedScreenWidth, 'Overview width');
+    expectEqual(Main.layoutManager.overviewGroup.height, expectedScreenHeight, 'Overview height');
 
     expect(() => Main.panel.visible);
     expectEqual(Main.panel.x, Main.layoutManager.primaryMonitor.x, 'Panel X coordinate');
