@@ -2077,7 +2077,7 @@ class FolderGrid extends AppGrid {
 
 export const FolderView = GObject.registerClass(
 class FolderView extends BaseAppView {
-    _init(folder, id, parentView) {
+    _init(folder, id, parentView, folderIcon) {
         super._init({
             layout_manager: new Clutter.BinLayout(),
             x_expand: true,
@@ -2090,6 +2090,7 @@ class FolderView extends BaseAppView {
         this._id = id;
         this._folder = folder;
         this._parentView = parentView;
+        this._folderIcon = folderIcon;
         this._grid._delegate = this;
 
         this.add_child(this._box);
@@ -2234,11 +2235,21 @@ class FolderView extends BaseAppView {
         if (index >= 0)
             folderApps.splice(index, 1);
 
-        // Remove the folder if this is the last app icon; otherwise,
-        // just remove the icon
-        if (folderApps.length === 0) {
+        // Replace the folder with the last app icon if
+        // the user removes the penultimate icon;
+        // otherwise, just remove the icon
+        if (folderApps.length < 2) {
             this._deletingFolder = true;
 
+            const appSys = Shell.AppSystem.get_default();
+            const app = appSys.lookup_app(folderApps[0]);
+            const isDraggable =
+                global.settings.is_writable('favorite-apps') ||
+                global.settings.is_writable('app-picker-layout');
+        
+            let lastIcon = new AppIcon(app, {isDraggable});
+            let [page, position] = this._parentView._getItemPosition(this._folderIcon);
+            
             // Resetting all keys deletes the relocatable schema
             const keys = this._folder.settings_schema.list_keys();
             for (const key of keys)
@@ -2249,6 +2260,9 @@ class FolderView extends BaseAppView {
             folders.splice(folders.indexOf(this._id), 1);
             settings.set_strv('folder-children', folders);
 
+            // After deleting the folder we add the last icon in its place
+            this._parentView._addItem(lastIcon, page, position);
+            
             this._deletingFolder = false;
         } else {
             // If this is a categories-based folder, also add it to
@@ -2297,7 +2311,7 @@ export const FolderIcon = GObject.registerClass({
         this.set_child(this.icon);
         this.label_actor = this.icon.label;
 
-        this.view = new FolderView(this._folder, id, parentView);
+        this.view = new FolderView(this._folder, id, parentView, this);
 
         this._folder.connectObject(
             'changed', this._sync.bind(this), this);
@@ -2410,7 +2424,7 @@ export const FolderIcon = GObject.registerClass({
 
         this.emit('apps-changed');
         this._updateName();
-        this.visible = this.view.getAllItems().length > 0;
+        this.visible = this.view.getAllItems().length > 1;
         this.icon.update();
     }
 
