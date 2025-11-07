@@ -562,8 +562,34 @@ export class ExtensionManager extends Signals.EventEmitter {
     }
 
     async _onEnabledExtensionsChanged() {
-        const newEnabledExtensions = this._getEnabledExtensions();
+        // Always record the latest desired state
+        this._pendingEnabledExtensions = this._getEnabledExtensions();
 
+        // Coalesce: if a run is active, let it fold this change
+        if (this._processingEnabledExtensions)
+            return;
+
+        this._processingEnabledExtensions = true;
+
+        try {
+            do {
+                const newEnabledExtensions = this._pendingEnabledExtensions;
+                this._pendingEnabledExtensions = null;
+
+                // eslint-disable-next-line no-await-in-loop
+                await this._reconcileEnabledExtensions(newEnabledExtensions);
+            }
+            // Loop condition checks whether new desired state arrived.
+            while (this._pendingEnabledExtensions !== null);
+        } finally {
+            this._processingEnabledExtensions = false;
+
+            if (this._pendingEnabledExtensions)
+                this._onEnabledExtensionsChanged().catch(logError);
+        }
+    }
+
+    async _reconcileEnabledExtensions(newEnabledExtensions) {
         for (const extension of this._extensions.values()) {
             const wasEnabled = extension.enabled;
             extension.enabled = newEnabledExtensions.includes(extension.uuid);
@@ -588,7 +614,7 @@ export class ExtensionManager extends Signals.EventEmitter {
         // new setting, but not in the old one.
         const extensionsToEnable = newEnabledExtensions
             .filter(uuid => !this._enabledExtensions.includes(uuid) &&
-                             this._extensionSupportsSessionMode(uuid));
+                            this._extensionSupportsSessionMode(uuid));
         for (const uuid of extensionsToEnable) {
             // eslint-disable-next-line no-await-in-loop
             await this._callExtensionEnable(uuid);
