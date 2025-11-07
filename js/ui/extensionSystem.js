@@ -576,6 +576,17 @@ export class ExtensionManager extends Signals.EventEmitter {
                 const newEnabledExtensions = this._pendingEnabledExtensions;
                 this._pendingEnabledExtensions = null;
 
+                // Update 'enabled' property on all extensions
+                // to reflect desired state, and emit change events.
+                const wantSet = new Set(newEnabledExtensions);
+                for (const ext of this._extensions.values()) {
+                    const want = wantSet.has(ext.uuid);
+                    if (ext.enabled !== want) {
+                        ext.enabled = want;
+                        this.emit('extension-state-changed', ext);
+                    }
+                }
+
                 // eslint-disable-next-line no-await-in-loop
                 await this._reconcileEnabledExtensions(newEnabledExtensions);
             }
@@ -590,15 +601,6 @@ export class ExtensionManager extends Signals.EventEmitter {
     }
 
     async _reconcileEnabledExtensions(newEnabledExtensions) {
-        const wantSet = new Set(newEnabledExtensions);
-        for (const ext of this._extensions.values()) {
-            const want = wantSet.has(ext.uuid);
-            if (ext.enabled !== want) {
-                ext.enabled = want;
-                this.emit('extension-state-changed', ext);
-            }
-        }
-
         // Desired state (already in correct order)
         const desired =
             newEnabledExtensions
