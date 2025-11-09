@@ -2100,6 +2100,11 @@ class FolderView extends BaseAppView {
         this._redisplay();
     }
 
+    _onDestroy() {
+        super._onDestroy();
+        this._resetDragPageSwitch();
+    }
+
     _createGrid() {
         return new FolderGrid();
     }
