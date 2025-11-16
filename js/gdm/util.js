@@ -41,6 +41,7 @@ export const ALLOWED_FAILURES_KEY = 'allowed-failures';
 
 export const LOGO_KEY = 'logo';
 export const DISABLE_USER_LIST_KEY = 'disable-user-list';
+export const LAST_LOGGED_IN_USERNAME_KEY = 'last-logged-in-username';
 
 // Give user 48ms to read each character of a PAM message
 const USER_READ_TIME = 48;
@@ -813,6 +814,9 @@ export class ShellUserVerifier extends Signals.EventEmitter {
             this._credentialManagers[serviceName].token = null;
             this._preemptingService = null;
         }
+
+        const username = this._userName ?? '';
+        this._settings.set_string(LAST_LOGGED_IN_USERNAME_KEY, username);
 
         this.emit('verification-complete');
     }

@@ -1070,10 +1070,15 @@ export const LoginDialog = GObject.registerClass({
             this._nextSignalId = 0;
         }
 
+        const lastLoggedInUsername = this._settings.get_string(GdmUtil.LAST_LOGGED_IN_USERNAME_KEY);
         if (previousUser && beginRequest === AuthPrompt.BeginRequestType.REUSE_USERNAME) {
             this._user = previousUser;
             this._authPrompt.setUser(this._user);
             this._authPrompt.begin({userName: previousUser.get_user_name()});
+        } else if (lastLoggedInUsername !== '') {
+            this._user = this._userManager.get_user(lastLoggedInUsername);
+            this._authPrompt.setUser(this._user);
+            this._authPrompt.begin({userName: lastLoggedInUsername});
         } else if (beginRequest === AuthPrompt.BeginRequestType.PROVIDE_USERNAME) {
             if (!this._disableUserList)
                 this._showUserList();
