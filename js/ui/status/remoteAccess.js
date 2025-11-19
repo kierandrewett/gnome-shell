@@ -168,7 +168,7 @@ export const ScreenSharingIndicator = GObject.registerClass({
     }
 
     _onNewHandle(handle) {
-        if (handle.isRecording)
+        if (handle.is_recording)
             return;
 
         this._handles.add(handle);
