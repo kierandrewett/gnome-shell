@@ -180,7 +180,12 @@ export const ScreenSharingIndicator = GObject.registerClass({
     }
 
     _stopSharing() {
-        for (const handle of this._handles)
+        // In headless sessions, the first two handles are system handles
+        // (MetaRemoteDesktopSessionHandle and MetaScreenCastSessionHandle)
+        // that should not be stopped by the user.
+        const skipHandles = global.backend.is_headless() ? 2 : 0;
+        const handlesToStop = Array.from(this._handles).slice(skipHandles);
+        for (const handle of handlesToStop)
             handle.stop();
     }
 
@@ -196,7 +201,10 @@ export const ScreenSharingIndicator = GObject.registerClass({
             delete this._hideIndicatorId;
         }
 
-        if (this._handles.size > 0) {
+        // In a headless session we do expect two handlers to be always present:
+        // a MetaRemoteDesktopSessionHandle and a MetaScreenCastSessionHandle.
+        const minHandles = global.backend.is_headless() ? 2 : 0;
+        if (this._handles.size > minHandles) {
             if (!this.visible)
                 this._visibleTimeUs = GLib.get_monotonic_time();
             this.show();
