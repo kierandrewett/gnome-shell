@@ -754,6 +754,11 @@ export const LayoutManager = GObject.registerClass({
     // of the screen.
 
     async _prepareStartupAnimation() {
+        await this._updateBackgrounds();
+
+        if (!St.Settings.get().enabledAnimations)
+            return;
+
         this.keyboardBox.hide();
 
         // During the initial transition, add a simple actor to block all events,
@@ -784,8 +789,6 @@ export const LayoutManager = GObject.registerClass({
         }
 
         global.window_group.set_clip(monitor.x, monitor.y, monitor.width, monitor.height);
-
-        await this._updateBackgrounds();
     }
 
     async _startupAnimationGreeter() {
