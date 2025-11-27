@@ -78,24 +78,38 @@ endforeach
 shell_tests = [
   {
     'name': 'minimal',
+    'repeat_without_animations': true,
   },
   {
     'name': 'basic',
+    'repeat_without_animations': true,
   },
   {
     'name': 'closeWithActiveWindows',
   },
   {
     'name': 'multiMonitor',
+    'repeat_without_animations': true,
   },
   {
     'name': 'headlessStart',
     'options': ['--hotplug'],
+    'repeat_without_animations': true,
   },
   {
     'name': 'fittsy',
   },
 ]
+
+foreach shell_test : shell_tests
+  if shell_test.get('repeat_without_animations', false)
+    shell_tests += shell_test + {
+      'name': shell_test['name'] + 'WithoutAnimations',
+      'file': shell_test.get('file', shell_test['name']),
+      'options': shell_test.get('options', []) + ['--disable-animations'],
+    }
+  endif
+endforeach
 
 libgvc_path = fs.parent(libgvc.get_variable('libgvc').full_path())
 
@@ -114,6 +128,7 @@ shell_testenv.append('LD_LIBRARY_PATH', libgvc_path, separator: ':')
 foreach shell_test : shell_tests
   test_name = shell_test['name']
   options = shell_test.get('options', [])
+  test_file_basename = shell_test.get('file', test_name)
 
   test(test_name, dbus_runner,
     suite: 'shell',
@@ -121,7 +136,7 @@ foreach shell_test : shell_tests
       test_tool,
       '--headless',
       options,
-      '@0@/shell/@1@.js'.format(meson.current_source_dir(), test_name),
+      '@0@/shell/@1@.js'.format(meson.current_source_dir(), test_file_basename),
     ],
     depends: [
       gnome_shell_binary,
