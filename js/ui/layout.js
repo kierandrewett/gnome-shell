@@ -170,6 +170,13 @@ class Monitor {
 
 const UiActor = GObject.registerClass(
 class UiActor extends St.Widget {
+    constructor(params) {
+        super(params);
+
+        global.stage.connectObject('notify::size', () =>
+            this.queue_relayout(), this);
+    }
+
     vfunc_get_preferred_width(_forHeight) {
         const width = global.stage.width;
         return [width, width];
@@ -489,10 +496,11 @@ export const LayoutManager = GObject.registerClass({
         BackgroundMenu.addBackgroundMenu(bgManager.backgroundActor, this);
     }
 
-    _createBackgroundManager(monitorIndex) {
+    _createBackgroundManager(monitorIndex, cancellable) {
         const bgManager = new Background.BackgroundManager({
             container: this._backgroundGroup,
             layoutManager: this,
+            cancellable,
             monitorIndex,
         });
 
@@ -517,33 +525,47 @@ export const LayoutManager = GObject.registerClass({
         }
     }
 
-    _waitLoaded(bgManager) {
-        return new Promise(resolve => {
+    async _updateBackgrounds() {
+        this._bgLoadCancellable?.cancel();
+        this._bgLoadCancellable = null;
+
+        this._bgManagers.forEach(bgManager => bgManager.destroy());
+        this._bgManagers = [];
+
+        if (Main.sessionMode.isGreeter)
+            return;
+
+        const cancellable = new Gio.Cancellable();
+        const cancellableIDs = [];
+        this._bgLoadCancellable = cancellable;
+
+        const waitLoaded = bgManager => new Promise((resolve, reject) => {
             const id = bgManager.connect('loaded', () => {
                 bgManager.disconnect(id);
                 resolve();
             });
+
+            cancellableIDs.push(cancellable.connect(() =>
+                reject(new GLib.Error(Gio.IOErrorEnum,
+                    Gio.IOErrorEnum.CANCELLED, 'Loading was cancelled'))));
         });
-    }
 
-    _updateBackgrounds() {
-        for (let i = 0; i < this._bgManagers.length; i++)
-            this._bgManagers[i].destroy();
+        try {
+            const waitLoadedPromises = [];
+            this.monitors.forEach(monitor => {
+                const bgManager = this._createBackgroundManager(monitor.index,
+                    cancellable);
+                this._bgManagers.push(bgManager);
+                waitLoadedPromises.push(waitLoaded(bgManager));
 
-        this._bgManagers = [];
+                if (monitor.index !== this.primaryIndex && this._startingUp)
+                    bgManager.backgroundActor.hide();
+            });
 
-        if (Main.sessionMode.isGreeter)
-            return Promise.resolve();
-
-        for (let i = 0; i < this.monitors.length; i++) {
-            const bgManager = this._createBackgroundManager(i);
-            this._bgManagers.push(bgManager);
-
-            if (i !== this.primaryIndex && this._startingUp)
-                bgManager.backgroundActor.hide();
+            await Promise.all(waitLoadedPromises);
+        } finally {
+            cancellableIDs.forEach(id => cancellable.disconnect(id));
         }
-
-        return Promise.all(this._bgManagers.map(this._waitLoaded));
     }
 
     _updateKeyboardBox() {
@@ -602,7 +624,10 @@ export const LayoutManager = GObject.registerClass({
         this._updateMonitors();
         this._updateBoxes();
         this._updateHotCorners();
-        this._updateBackgrounds();
+        this._updateBackgrounds().catch(e => {
+            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                logError(e);
+        });
         this._updateFullscreen();
         this._updateVisibility();
         this._queueUpdateRegions();
@@ -715,11 +740,14 @@ export const LayoutManager = GObject.registerClass({
     async _prepareStartupAnimation() {
         // During the initial transition, add a simple actor to block all events,
         // so they don't get delivered to X11 windows that have been transformed.
+        this._coverPane?.destroy();
         this._coverPane = new Clutter.Actor({
             opacity: 0,
-            width: global.screen_width,
-            height: global.screen_height,
             reactive: true,
+            constraints: new Clutter.BindConstraint({
+                source: global.stage,
+                coordinate: Clutter.BindCoordinate.ALL,
+            }),
         });
         this.addChrome(this._coverPane);
 
@@ -734,22 +762,38 @@ export const LayoutManager = GObject.registerClass({
         } else {
             this.keyboardBox.hide();
 
-            const monitor = this.primaryMonitor;
+            const prepareMonitor = monitor => {
+                if (!Main.sessionMode.hasOverview) {
+                    const x = monitor.x + monitor.width / 2.0;
+                    const y = monitor.y + monitor.height / 2.0;
 
-            if (!Main.sessionMode.hasOverview) {
-                const x = monitor.x + monitor.width / 2.0;
-                const y = monitor.y + monitor.height / 2.0;
+                    this.uiGroup.set_pivot_point(
+                        x / global.screen_width,
+                        y / global.screen_height);
+                    this.uiGroup.scale_x = this.uiGroup.scale_y = 0.75;
+                    this.uiGroup.opacity = 0;
+                }
 
-                this.uiGroup.set_pivot_point(
-                    x / global.screen_width,
-                    y / global.screen_height);
-                this.uiGroup.scale_x = this.uiGroup.scale_y = 0.75;
-                this.uiGroup.opacity = 0;
+                global.window_group.set_clip(monitor.x, monitor.y,
+                    monitor.width, monitor.height);
+            };
+
+            prepareMonitor(this.primaryMonitor);
+
+            try {
+                await this._updateBackgrounds();
+            } catch (e) {
+                if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) {
+                    this._prepareStartupAnimation().catch(logError);
+                    return;
+                }
+
+                logError(e);
+                return;
             }
 
-            global.window_group.set_clip(monitor.x, monitor.y, monitor.width, monitor.height);
-
-            await this._updateBackgrounds();
+            this._startupMonitorsChangedId = this.connect('monitors-changed', () =>
+                prepareMonitor(this.primaryMonitor));
         }
 
         // Hack: Work around grab issue when testing greeter UI in nested
@@ -760,6 +804,8 @@ export const LayoutManager = GObject.registerClass({
 
         try {
             await this._startupAnimation();
+        } catch (e) {
+            logError(e, 'Error during startup animation');
         } finally {
             this._startupAnimationComplete();
         }
@@ -810,6 +856,11 @@ export const LayoutManager = GObject.registerClass({
         this._startingUp = false;
 
         this.keyboardBox.show();
+
+        if (this._startupMonitorsChangedId) {
+            this.disconnect(this._startupMonitorsChangedId);
+            this._startupMonitorsChangedId = 0;
+        }
 
         if (!Main.sessionMode.isGreeter) {
             this._showSecondaryBackgrounds();

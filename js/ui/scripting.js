@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 
 import * as Config from '../misc/config.js';
 import * as Main from './main.js';
@@ -367,4 +368,27 @@ export function runPerfScript(scriptModule, outputFile) {
         Gio.BusNameWatcherFlags.NONE,
         () => _runPerfScript(scriptModule, outputFile),
         null);
+}
+
+/**
+ * Print the tree of actors to the console.
+ *
+ * @param {object} actor Root actor to inspect (typically an St/Clutter actor).
+ * @param {object} [params] params object.
+ * @param {number} [params.padding=2] Number of spaces to indent per depth level.
+ * @param {number} [params.maxDepth=-1] Maximum depth to traverse (-1 for unlimited).
+ */
+export function debugActorsTree(actor, {padding = 2, maxDepth = -1} = {}) {
+    function printActor(a, depth) {
+        const pad = ' '.repeat(depth * padding);
+        print(`${pad}${St.describe_actor(a)}`);
+        print(`${pad} x: ${a.x}, y: ${a.y}, width: ${a.width}, height: ${a.height}`);
+
+        if (depth === maxDepth)
+            return;
+
+        a.get_children().forEach(child => printActor(child, depth + 1));
+    };
+
+    printActor(actor, 0);
 }

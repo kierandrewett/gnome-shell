@@ -93,6 +93,10 @@ shell_tests = [
     'options': ['--hotplug'],
   },
   {
+    'name': 'startupMonitorChanges',
+    'options': ['--hotplug'],
+  },
+  {
     'name': 'fittsy',
   },
 ]
