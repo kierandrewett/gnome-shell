@@ -1,6 +1,7 @@
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -484,12 +485,13 @@ export const Message = GObject.registerClass({
         });
         hbox.add_child(this._icon);
 
-        this._icon.connect('notify::is-symbolic', () => {
-            if (this._icon.is_symbolic)
-                this._icon.add_style_class_name('message-themed-icon');
-            else
-                this._icon.remove_style_class_name('message-themed-icon');
+        this._coverArt = new St.Widget({
+            style_class: 'cover-art',
+            content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
+            minification_filter: Clutter.ScalingFilter.TRILINEAR,
+            magnification_filter: Clutter.ScalingFilter.LINEAR,
         });
+        this._icon.add_child(this._coverArt);
 
         const contentBox = new St.BoxLayout({
             style_class: 'message-content',
@@ -543,7 +545,18 @@ export const Message = GObject.registerClass({
     }
 
     set icon(icon) {
-        this._icon.gicon = icon;
+        if (icon instanceof St.ImageContent) {
+            this._icon.remove_style_class_name('message-themed-icon');
+            this._icon.gicon = null;
+            this._coverArt.content = icon;
+        } else {
+            if (icon instanceof Gio.ThemedIcon)
+                this._icon.add_style_class_name('message-themed-icon');
+            else
+                this._icon.remove_style_class_name('message-themed-icon');
+            this._icon.gicon = icon;
+            this._coverArt.content = null;
+        }
 
         this._icon.visible = !!icon;
         this.notify('icon');
@@ -817,8 +830,28 @@ class MediaMessage extends Message {
     _update() {
         let icon;
         if (this._player.trackCoverUrl) {
+            // Use St.ImageContent for cover art to preserve aspect ratio
+            const coglContext = global.stage.context.get_backend().get_cogl_context();
             const file = Gio.File.new_for_uri(this._player.trackCoverUrl);
-            icon = new Gio.FileIcon({file});
+            const pixbuf = GdkPixbuf.Pixbuf.new_from_file(file.get_path());
+            const pixels = pixbuf.read_pixel_bytes();
+            const content = St.ImageContent.new_with_preferred_size(
+                pixbuf.width,
+                pixbuf.height
+            );
+            content.set_bytes(
+                coglContext,
+                pixels,
+                pixbuf.has_alpha ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
+                pixbuf.width,
+                pixbuf.height,
+                pixbuf.rowstride
+            );
+
+            if (pixbuf.width > 0 && pixbuf.height > 0)
+                icon = content;
+            else
+                icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
         } else {
             icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
         }

@@ -180,6 +180,12 @@
       }
     }
 
+    // MPRIS cover art image
+    .cover-art {
+        min-width: $base_icon_size * 3;
+        min-height: $base_icon_size * 3;
+    }
+
     // If the header isn't displayed we need more top margin
     &:first-child {
       margin-top: $base_padding * 2;
