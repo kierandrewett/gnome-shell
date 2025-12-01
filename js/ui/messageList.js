@@ -477,21 +477,23 @@ export const Message = GObject.registerClass({
         });
         vbox.add_child(this._actionBin);
 
+        this._iconBin = new Clutter.Actor();
+        hbox.add_child(this._iconBin);
+
         this._icon = new St.Icon({
             style_class: 'message-icon',
             y_expand: true,
             y_align: Clutter.ActorAlign.START,
             visible: false,
         });
-        hbox.add_child(this._icon);
+        this._iconBin.add_child(this._icon);
 
-        this._coverArt = new St.Widget({
-            style_class: 'cover-art',
-            content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
-            minification_filter: Clutter.ScalingFilter.TRILINEAR,
-            magnification_filter: Clutter.ScalingFilter.LINEAR,
+        this._icon.connect('notify::is-symbolic', () => {
+            if (this._icon.is_symbolic)
+                this._icon.add_style_class_name('message-themed-icon');
+            else
+                this._icon.remove_style_class_name('message-themed-icon');
         });
-        this._icon.add_child(this._coverArt);
 
         const contentBox = new St.BoxLayout({
             style_class: 'message-content',
@@ -545,18 +547,7 @@ export const Message = GObject.registerClass({
     }
 
     set icon(icon) {
-        if (icon instanceof St.ImageContent) {
-            this._icon.remove_style_class_name('message-themed-icon');
-            this._icon.gicon = null;
-            this._coverArt.content = icon;
-        } else {
-            if (icon instanceof Gio.ThemedIcon)
-                this._icon.add_style_class_name('message-themed-icon');
-            else
-                this._icon.remove_style_class_name('message-themed-icon');
-            this._icon.gicon = icon;
-            this._coverArt.content = null;
-        }
+        this._icon.gicon = icon;
 
         this._icon.visible = !!icon;
         this.notify('icon');
@@ -803,6 +794,17 @@ class MediaMessage extends Message {
                 this._player.next();
             });
 
+        this.icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
+
+        this._coverArtImage = new St.Widget({
+            style_class: 'cover-art',
+            content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
+            minification_filter: Clutter.ScalingFilter.TRILINEAR,
+            magnification_filter: Clutter.ScalingFilter.LINEAR,
+            visible: false,
+        });
+        this._iconBin.add_child(this._coverArtImage);
+
         Main.sessionMode.connectObject('updated',
             () => this._applyPolicy(), this);
         this._player.connectObject('changed', this._update.bind(this), this);
@@ -827,12 +829,14 @@ class MediaMessage extends Message {
         button.reactive = sensitive;
     }
 
-    _update() {
-        let icon;
-        if (this._player.trackCoverUrl) {
+    _setCoverArtImage(trackCoverUrl) {
+        if (!trackCoverUrl)
+            return false;
+
+        try {
             // Use St.ImageContent for cover art to preserve aspect ratio
             const coglContext = global.stage.context.get_backend().get_cogl_context();
-            const file = Gio.File.new_for_uri(this._player.trackCoverUrl);
+            const file = Gio.File.new_for_uri(trackCoverUrl);
             const pixbuf = GdkPixbuf.Pixbuf.new_from_file(file.get_path());
             const pixels = pixbuf.read_pixel_bytes();
             const content = St.ImageContent.new_with_preferred_size(
@@ -847,19 +851,22 @@ class MediaMessage extends Message {
                 pixbuf.height,
                 pixbuf.rowstride
             );
-
-            if (pixbuf.width > 0 && pixbuf.height > 0)
-                icon = content;
-            else
-                icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
-        } else {
-            icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
+            this._coverArtImage.content = content;
+            return true;
+        } catch (e) {
+            log(`Failed to load MPRIS cover art image: ${e.message}`);
+            return false;
         }
+    }
+
+    _update() {
+        const useCoverArt = this._setCoverArtImage(this._player.trackCoverUrl);
+        this._coverArtImage.visible = useCoverArt;
+        this._icon.visible = !useCoverArt;
 
         this.set({
             title: this._player.trackTitle,
             body: this._player.trackArtists.join(', '),
-            icon,
         });
 
         const isPlaying = this._player.status === 'Playing';
