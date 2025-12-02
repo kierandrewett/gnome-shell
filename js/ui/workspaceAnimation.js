@@ -3,6 +3,7 @@ import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import GLib from 'gi://GLib';
 
 import * as Background from './background.js';
 import * as Layout from './layout.js';
@@ -26,7 +27,7 @@ class WorkspaceGroup extends Clutter.Actor {
         this._workspace = workspace;
         this._monitor = monitor;
         this._movingWindow = movingWindow;
-        this._windowRecords = [];
+        this._windowRecords = new Map();
 
         if (this._workspace) {
             this._background = new Meta.BackgroundGroup();
@@ -41,11 +42,12 @@ class WorkspaceGroup extends Clutter.Actor {
             this._createDesktopWindows();
         }
 
-        this._createWindows();
-
         this.connect('destroy', this._onDestroy.bind(this));
         global.display.connectObject('restacked',
-            this._syncStacking.bind(this), this);
+            this._updateWorkspace.bind(this), this);
+
+        this._updateWorkspace();
+        console.log('[workspace-switch] WorkspaceGroup created for workspace ');
     }
 
     get workspace() {
@@ -73,19 +75,62 @@ class WorkspaceGroup extends Clutter.Actor {
         return !isSticky && window.located_on_workspace(this._workspace);
     }
 
-    _syncStacking() {
+    _updateWorkspace() {
         const windowActors = global.get_window_actors().filter(w =>
             this._shouldShowWindow(w.meta_window));
 
+        try {
+            this._syncClones(windowActors);
+            const windowRecordSnapshot = new Map(this._windowRecords);
+            console.log(`[workspace-switch] update sync called  @ ${Date.now()}`);
+            this._syncStacking(windowActors, windowRecordSnapshot);
+        } catch (e) {
+            logError(e, '[WorkspaceGroup] updateWorkspace failed');
+        }
+    }
+
+    _syncClones(windowActors) {
+        for (const windowActor of windowActors) {
+            if (!this._windowRecords.has(windowActor)) {
+                const newClone = this._createClone(windowActor);
+                this.add_child(newClone);
+            } else {
+                const clone = this._windowRecords.get(windowActor);
+                const newx = windowActor.x - this._monitor.x;
+                const newy = windowActor.y - this._monitor.y;
+                if (clone.x === newx && clone.y === newy)
+                    continue;
+                clone.set_position(newx, newy);
+            }
+        }
+
+        for (const [windowActor, clone] of this._windowRecords) {
+            if (!windowActors.includes(windowActor)) {
+                if (this._isDesktopWindow(windowActor.meta_window))
+                    continue;
+                clone.destroy();
+                // Removal from _windowRecords is handled in the destroy signal
+            }
+        }
+    }
+
+    _syncStacking(windowActors, windowRecordSnapshot) {
         let lastRecord;
         const bottomActor = this._background ?? null;
 
         for (const windowActor of windowActors) {
-            const record = this._windowRecords.find(r => r.windowActor === windowActor);
+            const clone = windowRecordSnapshot.get(windowActor);
 
-            this.set_child_above_sibling(record.clone,
-                lastRecord ? lastRecord.clone : bottomActor);
-            lastRecord = record;
+            if (!clone) {
+                const e = new Error(
+                    '[WorkspaceGroup] _syncStacking: missing windowActor/clone');
+                logError(e);
+                continue;
+            }
+
+            this.set_child_above_sibling(clone,
+                lastRecord ? lastRecord : bottomActor);
+            lastRecord = clone;
         }
     }
 
@@ -101,41 +146,40 @@ class WorkspaceGroup extends Clutter.Actor {
 
     _createDesktopWindows() {
         const desktopActors = global.get_window_actors().filter(w => {
-            return this._isDesktopWindow(w.meta_window) && this._windowIsOnThisMonitor(w.meta_window);
+            return this._isDesktopWindow(w.meta_window) &&
+                this._windowIsOnThisMonitor(w.meta_window);
         });
-        desktopActors.map(a => this._createClone(a)).forEach(clone => this._background.add_child(clone));
-    }
-
-    _createWindows() {
-        const windowActors = global.get_window_actors().filter(w =>
-            this._shouldShowWindow(w.meta_window));
-
-        windowActors.map(a => this._createClone(a)).forEach(clone => this.add_child(clone));
+        desktopActors.map(a => this._createClone(a))
+        .forEach(clone => this._background.add_child(clone));
     }
 
     _createClone(windowActor) {
+        if (this._windowRecords.has(windowActor))
+            return this._windowRecords.get(windowActor);
+
         const clone = new Clutter.Clone({
             source: windowActor,
             x: windowActor.x - this._monitor.x,
             y: windowActor.y - this._monitor.y,
         });
 
-        const record = {windowActor, clone};
+        this._windowRecords.set(windowActor, clone);
 
         windowActor.connectObject('destroy', () => {
             clone.destroy();
-            this._windowRecords.splice(this._windowRecords.indexOf(record), 1);
+            this._windowRecords.delete(windowActor);
         }, this);
 
-        this._windowRecords.push(record);
         return clone;
     }
 
     _removeWindows() {
-        for (const record of this._windowRecords)
-            record.clone.destroy();
+        for (const [windowActor, clone] of this._windowRecords) {
+            clone.destroy();
+            this._windowRecords.delete(windowActor);
+        }
 
-        this._windowRecords = [];
+        this._windowRecords = new Map();
     }
 
     _onDestroy() {
@@ -422,25 +466,66 @@ export class WorkspaceAnimationController {
         const fromWs = global.workspace_manager.get_workspace_by_index(from);
         const toWs = global.workspace_manager.get_workspace_by_index(to);
 
+        log(`[workspace-switch] start from ${from} -> ${to} @ ${Date.now()}`);
+        // Prepare monitor animations and populate animations[]
+        const animations = [];
         for (const monitorGroup of this._switchData.monitors) {
             monitorGroup.progress = monitorGroup.getWorkspaceProgress(fromWs);
-            const progress = monitorGroup.getWorkspaceProgress(toWs);
+            const targetProgress = monitorGroup.getWorkspaceProgress(toWs);
 
-            const params = {
-                duration: WINDOW_ANIMATION_TIME,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            const p = () => {
+                return new Promise(resolve => {
+                    const params = {
+                        duration: WINDOW_ANIMATION_TIME,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                        onComplete: () => {
+                            resolve();
+                        },
+                    };
+                    monitorGroup
+                    .ease_property('progress', targetProgress, params);
+                });
             };
-
-            if (monitorGroup.index === Main.layoutManager.primaryIndex) {
-                params.onComplete = () => {
-                    this._finishWorkspaceSwitch(this._switchData);
-                    onComplete();
-                    this._swipeTracker.enabled = true;
-                };
-            }
-
-            monitorGroup.ease_property('progress', progress, params);
+            animations.push(p);
         }
+
+        const doAnimation = () => {
+            return Promise.all(animations.map(a => a()))
+            .then(() => 'animationComplete');
+        };
+
+        // Watchdog
+        let watchdogId;
+        const timeoutMs = WINDOW_ANIMATION_TIME + 100;
+        const runWatchdog = () => {
+            return new Promise(resolve => {
+                watchdogId =
+                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, timeoutMs, () => {
+                        resolve('animationTimeout');
+                        return GLib.SOURCE_REMOVE;
+                    });
+            });
+        };
+
+        // Finalize and perform animation
+        Promise.race([
+            doAnimation(),
+            runWatchdog(),
+        ]).then(value => {
+            if (value === 'animationComplete' && watchdogId)
+                GLib.source_remove(watchdogId);
+
+            if (value === 'animationFailed')
+                logError(new Error('Workspace switch animation failed'));
+            else if (value === 'animationTimeout')
+                logError(new Error('Workspace switch animation timed out'));
+        }).finally(() => {
+            this._switchData.inProgress = false;
+            this._swipeTracker.enabled = true;
+            this._finishWorkspaceSwitch(this._switchData);
+            onComplete();
+            log(`[workspace-switch] finished @ ${Date.now()}`);
+        });
     }
 
     canHandleScrollEvent(event) {
