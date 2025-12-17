@@ -16,7 +16,7 @@
   &:ltr { margin-left: $base_padding;}
   &:rtl { margin-right: $base_padding;}
   .datemenu-displays-box {
-    spacing: $base_padding;
+    spacing: $base_padding * 2; // match to message bubbles' spacing
   }
 }
 
