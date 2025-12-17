@@ -6,15 +6,15 @@
 }
 
 .datemenu-popover {
-  border-radius: $base_border_radius * 1.5 + $base_padding * 3;
-  padding: 0;
+  border-radius: $modal_radius + $base_padding * 2;
+  padding: $base_padding * 2;
 }
 
 // calendar menu side column
 .datemenu-calendar-column {
   spacing: $base_padding;
-  &:ltr { margin-left: $base_padding;}
-  &:rtl { margin-right: $base_padding;}
+  &:ltr { margin-left: $base_padding * 1.5;}
+  &:rtl { margin-right: $base_padding * 1.5;}
   .datemenu-displays-box {
     spacing: $base_padding * 2; // match to message bubbles' spacing
   }
@@ -155,7 +155,8 @@
 .world-clocks-button,
 .weather-button {
   @extend %card;
-  margin: 0
+  margin: 0;
+  border-radius: $modal_radius;
 }
 
 // events
