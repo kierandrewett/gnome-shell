@@ -319,11 +319,12 @@ static MetaWindow *
 find_most_recent_transient_on_same_workspace (MetaDisplay *display,
                                               MetaWindow  *reference)
 {
-  GSList *transients, *transients_sorted, *iter;
+  g_autoptr (GSList) transients = NULL;
+  g_autoptr (GSList) transients_sorted = NULL;
+  GSList *iter;
   MetaWindow *result;
   CollectTransientsData data;
 
-  transients = NULL;
   data.workspace = meta_window_get_workspace (reference);
   data.transients = &transients;
 
@@ -334,8 +335,6 @@ find_most_recent_transient_on_same_workspace (MetaDisplay *display,
    * returned from the sort_windows_by_stacking function)
    */
   transients_sorted = g_slist_reverse (transients_sorted);
-  g_slist_free (transients);
-  transients = NULL;
 
   result = NULL;
   for (iter = transients_sorted; iter; iter = iter->next)
@@ -351,7 +350,6 @@ find_most_recent_transient_on_same_workspace (MetaDisplay *display,
           break;
         }
     }
-  g_slist_free (transients_sorted);
   return result;
 }
 
@@ -397,7 +395,8 @@ shell_app_activate_window (ShellApp     *app,
     return;
   else
     {
-      GSList *windows_reversed, *iter;
+      g_autoptr (GSList) windows_reversed = NULL;
+      GSList *iter;
       ShellGlobal *global = shell_global_get ();
       MetaDisplay *display = shell_global_get_display (global);
       MetaWorkspace *active = get_active_workspace ();
@@ -423,7 +422,6 @@ shell_app_activate_window (ShellApp     *app,
           if (other_window != window)
             meta_window_raise_and_make_recent_on_workspace (other_window, workspace);
         }
-      g_slist_free (windows_reversed);
 
       /* If we have a transient that the user's interacted with more recently than
        * the window, pick that.
@@ -511,16 +509,14 @@ shell_app_activate_full (ShellApp      *app,
     {
       case SHELL_APP_STATE_STOPPED:
         {
-          GError *error = NULL;
+          g_autoptr (GError) error = NULL;
           if (!shell_app_launch (app, timestamp, workspace, SHELL_APP_LAUNCH_GPU_APP_PREF, &error))
             {
-              char *msg;
+              g_autofree char *msg = NULL;
               msg = g_strdup_printf (_("Failed to launch “%s”"), shell_app_get_name (app));
               shell_global_notify_error (global,
                                          msg,
                                          error->message);
-              g_free (msg);
-              g_clear_error (&error);
             }
         }
         break;
@@ -1332,7 +1328,7 @@ shell_app_launch (ShellApp           *app,
                   GError            **error)
 {
   ShellGlobal *global;
-  GAppLaunchContext *context;
+  g_autoptr (GAppLaunchContext) context = NULL;
   gboolean ret;
   GSpawnFlags flags;
   gboolean discrete_gpu = FALSE;
@@ -1389,7 +1385,6 @@ shell_app_launch (ShellApp           *app,
     if (journalfd >= 0)
       (void) close (journalfd);
   }
-  g_object_unref (context);
 
   return ret;
 }
@@ -1409,15 +1404,37 @@ shell_app_launch_action (ShellApp        *app,
                          int              workspace)
 {
   ShellGlobal *global;
-  GAppLaunchContext *context;
+  g_autoptr (GAppLaunchContext) context = NULL;
+  const char * const *actions;
+  g_autoptr (GPtrArray) argv = NULL;
+  g_autofree char *startup_id = NULL;
+  char **envp;
+
+  g_return_if_fail (app->info != NULL);
+
+  actions = g_desktop_app_info_list_actions (app->info);
+  g_return_if_fail (g_strv_contains (actions, action_name));
 
   global = shell_global_get ();
   context = shell_global_create_app_launch_context (global, timestamp, workspace);
+  startup_id = g_app_launch_context_get_startup_notify_id (context, G_APP_INFO (app->info), NULL);
+  envp = g_app_launch_context_get_environment (context);
 
-  g_desktop_app_info_launch_action (G_DESKTOP_APP_INFO (app->info),
-                                    action_name, context);
+  argv = g_ptr_array_new_full (6, g_free);
 
-  g_object_unref (context);
+  g_ptr_array_add (argv,
+                   g_strdup_printf (GNOME_SHELL_LIBEXECDIR "/gnome-shell-launch-desktop-action"));
+  g_ptr_array_add (argv, g_strdup_printf ("--startup-id"));
+  g_ptr_array_add (argv, g_strdup (startup_id));
+  g_ptr_array_add (argv, g_strdup (shell_app_get_id (app)));
+  g_ptr_array_add (argv, g_strdup (action_name));
+  g_ptr_array_add (argv, NULL);
+
+  shell_util_spawn_async (NULL,
+                          (const char * const *)argv->pdata,
+                          (const char * const *)envp,
+                          G_SPAWN_DEFAULT,
+                          NULL);
 }
 
 static gchar *
@@ -1663,7 +1680,7 @@ shell_app_update_app_actions (ShellApp   *app,
   if (g_strcmp0 (app->running_state->unique_bus_name, unique_bus_name) != 0)
     {
       const gchar *application_object_path;
-      GDBusActionGroup *actions;
+      g_autoptr (GDBusActionGroup) actions = NULL;
 
       application_object_path = meta_window_get_gtk_application_object_path (window);
 
@@ -1674,7 +1691,6 @@ shell_app_update_app_actions (ShellApp   *app,
       app->running_state->unique_bus_name = g_strdup (unique_bus_name);
       actions = g_dbus_action_group_get (app->running_state->session, unique_bus_name, application_object_path);
       gtk_action_muxer_insert (app->running_state->muxer, "app", G_ACTION_GROUP (actions));
-      g_object_unref (actions);
     }
 }
 
