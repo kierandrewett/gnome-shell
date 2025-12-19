@@ -217,6 +217,9 @@ export const LayoutManager = GObject.registerClass({
         this._topActors = [];
         this._isPopupWindowVisible = false;
         this._startingUp = true;
+        this._startInOverview =
+            Main.sessionMode.hasOverview &&
+            global.settings.get_boolean('start-in-overview');
 
         // Set up stage hierarchy to group all UI actors under one container.
         this.uiGroup = new UiActor({name: 'uiGroup'});
@@ -746,7 +749,7 @@ export const LayoutManager = GObject.registerClass({
 
             const monitor = this.primaryMonitor;
 
-            if (!Main.sessionMode.hasOverview) {
+            if (!this._startInOverview) {
                 const x = monitor.x + monitor.width / 2.0;
                 const y = monitor.y + monitor.height / 2.0;
 
@@ -785,7 +788,7 @@ export const LayoutManager = GObject.registerClass({
     }
 
     async _startupAnimationSession() {
-        if (Main.sessionMode.hasOverview) {
+        if (this._startInOverview) {
             await Main.overview.runStartupAnimation();
         } else {
             await this.uiGroup.easeAsync({

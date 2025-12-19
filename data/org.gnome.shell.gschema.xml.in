@@ -131,6 +131,14 @@
           • “position”: the position of the application icon in the page
       </description>
     </key>
+    <key name="start-in-overview" type="b">
+      <default>true</default>
+      <summary>Start the shell with the overview visible (if any)</summary>
+      <description>
+        Determines the initial mode of the shell on startup/login, and
+        therefore which startup animation is used.
+      </description>
+    </key>
     <child name="keybindings" schema="org.gnome.shell.keybindings"/>
     <child name="app-switcher" schema="org.gnome.shell.app-switcher"/>
     <child name="window-switcher" schema="org.gnome.shell.window-switcher"/>
