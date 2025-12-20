@@ -321,19 +321,23 @@ const UIAreaSelector = GObject.registerClass({
             this._lastX = 0;
             this._lastY = 0;
 
-            // This can happen when running headless without any monitors.
-            if (Main.layoutManager.primaryIndex !== -1) {
-                const monitor =
-                    Main.layoutManager.monitors[Main.layoutManager.primaryIndex];
-
-                this._startX = monitor.x + Math.floor(monitor.width * 3 / 8);
-                this._startY = monitor.y + Math.floor(monitor.height * 3 / 8);
-                this._lastX = monitor.x + Math.floor(monitor.width * 5 / 8) - 1;
-                this._lastY = monitor.y + Math.floor(monitor.height * 5 / 8) - 1;
-            }
-
-            this._updateSelectionRect();
+            this._resetArea();
         }
+    }
+
+    _resetArea() {
+        // This can called when running headless without any monitors.
+        if (Main.layoutManager.primaryIndex !== -1) {
+            const monitor =
+                Main.layoutManager.monitors[Main.layoutManager.primaryIndex];
+
+            this._startX = monitor.x + Math.floor(monitor.width * 3 / 8);
+            this._startY = monitor.y + Math.floor(monitor.height * 3 / 8);
+            this._lastX = monitor.x + Math.floor(monitor.width * 5 / 8) - 1;
+            this._lastY = monitor.y + Math.floor(monitor.height * 5 / 8) - 1;
+        }
+
+        this._updateSelectionRect();
     }
 
     _resizeInDirection(direction) {
@@ -2272,6 +2276,12 @@ export const ScreenshotUI = GObject.registerClass({
         if (this._castButton.reactive &&
             (symbol === Clutter.KEY_v || symbol === Clutter.KEY_V)) {
             this._castButton.checked = !this._castButton.checked;
+            return Clutter.EVENT_STOP;
+        }
+
+        if (this._selectionButton.checked &&
+            (symbol === Clutter.KEY_r || symbol === Clutter.KEY_R)) {
+            this._areaSelector._resetArea();
             return Clutter.EVENT_STOP;
         }
 
