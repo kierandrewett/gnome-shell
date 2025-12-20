@@ -216,6 +216,7 @@ class WorkspaceTracker {
 
     unblockUpdates() {
         this._pauseWorkspaceCheck = false;
+        this._checkWorkspaces();
     }
 
     _checkWorkspaces() {
@@ -1608,12 +1609,11 @@ export class WindowManager {
             shellwm.completed_switch_workspace();
             return;
         }
-
+        this._workspaceTracker.blockUpdates();
         this._switchInProgress = true;
 
         this._workspaceAnimation.animateSwitch(from, to, direction, () => {
-            this._shellwm.completed_switch_workspace();
-            this._switchInProgress = false;
+            this._switchWorkspaceDone();
         });
     }
 
@@ -1622,6 +1622,7 @@ export class WindowManager {
             return;
 
         this._shellwm.completed_switch_workspace();
+        this._workspaceTracker.unblockUpdates();
         this._switchInProgress = false;
     }
 
