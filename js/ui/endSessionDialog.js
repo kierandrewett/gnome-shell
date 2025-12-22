@@ -187,16 +187,15 @@ function findAppFromInhibitor(inhibitor) {
     return Shell.AppSystem.get_default().lookup_heuristic_basename(desktopFile);
 }
 
-// The logout timer only shows updates every 10 seconds
-// until the last 10 seconds, then it shows updates every
-// second.  This function takes a given time and returns
-// what we should show to the user for that time.
+// The logout timer shows updates at the given interval.
+// This function takes a given time and returns what we
+// should show to the user for that time.
 function _roundSecondsToInterval(totalSeconds, secondsLeft, interval) {
     let time;
 
     time = Math.ceil(secondsLeft);
 
-    // Final count down is in decrements of 1
+    // Count down is in decrements of the interval
     if (time <= interval)
         return time;
 
@@ -373,7 +372,7 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
 
         let description;
         const displayTime = _roundSecondsToInterval(
-            this._totalSecondsToStayOpen, this._secondsLeft, 10);
+            this._totalSecondsToStayOpen, this._secondsLeft, 1);
 
         if (this._user.is_loaded) {
             const realName = this._user.get_real_name();
