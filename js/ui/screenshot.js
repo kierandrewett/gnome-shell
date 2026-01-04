@@ -895,8 +895,8 @@ class UIWindowSelectorWindowContent extends Clutter.Actor {
             return;
 
         let [, , w, h] = this._cursor.get_preferred_size();
-        w *= this._cursorScale;
-        h *= this._cursorScale;
+        w /= this._cursorScale;
+        h /= this._cursorScale;
 
         const cursorBox = new Clutter.ActorBox({
             x1: this._cursorPoint.x,
@@ -1637,14 +1637,14 @@ export const ScreenshotUI = GObject.registerClass({
                     this._cursor.set_position(cursorPoint.x, cursorPoint.y);
 
                     let [, w, h] = cursorContent.get_preferred_size();
-                    w *= cursorScale;
-                    h *= cursorScale;
+                    w /= scale;
+                    h /= scale;
                     this._cursor.set_size(w, h);
 
                     this._cursorScale = cursorScale;
 
                     for (const window of windows) {
-                        window.addCursorTexture(cursorContent, cursorPoint, cursorScale);
+                        window.addCursorTexture(cursorContent, cursorPoint, scale);
                         window.setCursorVisible(this._showPointerButton.checked);
                     }
                 }
@@ -1923,6 +1923,8 @@ export const ScreenshotUI = GObject.registerClass({
             if (!this._cursor.visible)
                 cursorTexture = null;
 
+            console.log(`DEBUG: Saving Screenshot - Screen Scale: ${this._scale}, Cursor Scale: ${this._cursorScale}`);
+
             try {
                 file = await captureScreenshot(
                     texture, geometry, this._scale,
@@ -1930,7 +1932,7 @@ export const ScreenshotUI = GObject.registerClass({
                         texture: cursorTexture ?? null,
                         x: this._cursor.x * this._scale,
                         y: this._cursor.y * this._scale,
-                        scale: this._cursorScale,
+                        scale: this._cursorScale / this._scale,
                     }
                 );
             } catch (e) {
@@ -1962,7 +1964,7 @@ export const ScreenshotUI = GObject.registerClass({
                         texture: cursorTexture ?? null,
                         x: window.cursorPoint.x * window.bufferScale,
                         y: window.cursorPoint.y * window.bufferScale,
-                        scale: this._cursorScale,
+                        scale: this._cursorScale / window.bufferScale,
                     }
                 );
             } catch (e) {
