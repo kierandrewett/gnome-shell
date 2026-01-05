@@ -1,3 +1,4 @@
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
@@ -406,14 +407,33 @@ const UIAreaSelector = GObject.registerClass({
         else if (newLastY > this.height - 1)
             newLastY = this.height - 1;
 
-        // Update selection rectangle props.
+        // Update selection rectangle props, then announce
+        // change of direction to screen reader.
         this._startX = newStartX;
         this._startY = newStartY;
         this._lastX = newLastX;
         this._lastY = newLastY;
         this._lastResizeDirection = direction;
-
         this._updateSelectionRect();
+
+        let directionString = '';
+        switch (direction) {
+        case St.DirectionType.LEFT:
+            directionString = _('Left');
+            break;
+        case St.DirectionType.RIGHT:
+            directionString = _('Right');
+            break;
+        case St.DirectionType.UP:
+            directionString = _('Up');
+            break;
+        case St.DirectionType.DOWN:
+            directionString = _('Down');
+            break;
+        }
+
+        const message = _('Resize Selection Area %s'.format(directionString));
+        this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
     }
 
     getGeometry() {
@@ -2282,6 +2302,7 @@ export const ScreenshotUI = GObject.registerClass({
         if (this._selectionButton.checked &&
             (symbol === Clutter.KEY_r || symbol === Clutter.KEY_R)) {
             this._areaSelector._resetArea();
+            this.get_accessible().emit('notification', _('Reset Selection Area'), Atk.Live.ASSERTIVE);
             return Clutter.EVENT_STOP;
         }
 
