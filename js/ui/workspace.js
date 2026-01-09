@@ -683,6 +683,13 @@ export const WorkspaceLayout = GObject.registerClass({
 
         const allocationScale = containerWidth / workareaWidth;
 
+        // Don't scale windows during state transitions to/from the overview.
+        // They will already be scaled by the lerp with the picker layout.
+        const inStateTransition =
+            inSessionTransition && stateAdjustementValue > 0;
+        const workspaceBoxSizeScale = inStateTransition ? 1 : allocationScale;
+        const workspaceBoxCenterScale = (1 - allocationScale) / 2;
+
         const childBox = new Clutter.ActorBox();
 
         const nSlots = this._windowSlots.length;
@@ -699,23 +706,19 @@ export const WorkspaceLayout = GObject.registerClass({
             if (windowInfo.metaWindow.showing_on_its_workspace()) {
                 workspaceBoxX = (child.boundingBox.x - workareaX) * allocationScale;
                 workspaceBoxY = (child.boundingBox.y - workareaY) * allocationScale;
-                workspaceBoxWidth = child.boundingBox.width * allocationScale;
-                workspaceBoxHeight = child.boundingBox.height * allocationScale;
+                workspaceBoxWidth = child.boundingBox.width * workspaceBoxSizeScale;
+                workspaceBoxHeight = child.boundingBox.height * workspaceBoxSizeScale;
+
+                // Keep unscaled windows centered on their scaled position.
+                if (inStateTransition) {
+                    workspaceBoxX -= child.boundingBox.width * workspaceBoxCenterScale;
+                    workspaceBoxY -= child.boundingBox.height * workspaceBoxCenterScale;
+                }
             } else {
                 workspaceBoxX = workareaX * allocationScale;
                 workspaceBoxY = workareaY * allocationScale;
                 workspaceBoxWidth = 0;
                 workspaceBoxHeight = 0;
-            }
-
-            // Don't allow the scaled floating size to drop below
-            // the target layout size.
-            // We only want to apply this when the scaled floating size is
-            // actually larger than the target layout size, that is while
-            // animating between the session and the window picker.
-            if (inSessionTransition) {
-                workspaceBoxWidth = Math.max(workspaceBoxWidth, width);
-                workspaceBoxHeight = Math.max(workspaceBoxHeight, height);
             }
 
             x = Util.lerp(workspaceBoxX, x, stateAdjustementValue);
