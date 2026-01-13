@@ -818,8 +818,14 @@ class MediaMessage extends Message {
     _update() {
         let icon;
         if (this._player.trackCoverUrl) {
-            const file = Gio.File.new_for_uri(this._player.trackCoverUrl);
-            icon = new Gio.FileIcon({file});
+            if (this._player.trackCoverUrl.startsWith('data:image/')) {
+                const encoded = this._player.trackCoverUrl.substr(this._player.trackCoverUrl.indexOf(',') + 1);
+                const base64Decoded = GLib.base64_decode(encoded);
+                icon = Gio.BytesIcon.new(base64Decoded);
+            } else {
+                const file = Gio.File.new_for_uri(this._player.trackCoverUrl);
+                icon = new Gio.FileIcon({file});
+            }
         } else {
             icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
         }
