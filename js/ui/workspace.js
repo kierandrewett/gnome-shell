@@ -667,20 +667,15 @@ export const WorkspaceLayout = GObject.registerClass({
         }
 
         let layoutChanged = false;
-        if (!this._layoutFrozen || !this._lastBox) {
-            if (this._needsLayout) {
-                this._layout = this._createBestLayout(this._workarea);
-                this._needsLayout = false;
-                layoutChanged = true;
-            }
-
-            if (layoutChanged || containerAllocationChanged) {
-                this._windowSlotsBox = box.copy();
-                this._windowSlots = this._getWindowSlots(this._windowSlotsBox);
-            }
+        if (this._needsLayout && (!this._layoutFrozen || !this._lastBox)) {
+            this._layout = this._createBestLayout(this._workarea);
+            this._needsLayout = false;
+            layoutChanged = true;
         }
 
-        const slotsScale = box.get_width() / this._windowSlotsBox.get_width();
+        if (layoutChanged || containerAllocationChanged)
+            this._windowSlots = this._getWindowSlots(box.copy());
+
         const workareaX = this._workarea.x;
         const workareaY = this._workarea.y;
         const workareaWidth = this._workarea.width;
@@ -695,11 +690,6 @@ export const WorkspaceLayout = GObject.registerClass({
             let [x, y, width, height, child] = this._windowSlots[i];
             if (!child.visible)
                 continue;
-
-            x *= slotsScale;
-            y *= slotsScale;
-            width *= slotsScale;
-            height *= slotsScale;
 
             const windowInfo = this._windows.get(child);
 
