@@ -341,6 +341,78 @@ const UIAreaSelector = GObject.registerClass({
         this._updateSelectionRect();
     }
 
+    _moveInDirection(direction) {
+        const [,, selectionWidth, selectionHeight] = this.getGeometry();
+
+        let newStartX = this._startX;
+        let newStartY = this._startY;
+        let newLastX = this._lastX;
+        let newLastY = this._lastY;
+
+        switch (direction) {
+        case St.DirectionType.LEFT:
+            newStartX -= SELECTION_KEYBOARD_INCREMENT;
+            newLastX -= SELECTION_KEYBOARD_INCREMENT;
+            break;
+        case St.DirectionType.RIGHT:
+            newStartX += SELECTION_KEYBOARD_INCREMENT;
+            newLastX += SELECTION_KEYBOARD_INCREMENT;
+            break;
+        case St.DirectionType.UP:
+            newStartY -= SELECTION_KEYBOARD_INCREMENT;
+            newLastY -= SELECTION_KEYBOARD_INCREMENT;
+            break;
+        case St.DirectionType.DOWN:
+            newStartY += SELECTION_KEYBOARD_INCREMENT;
+            newLastY += SELECTION_KEYBOARD_INCREMENT;
+            break;
+        }
+
+        // Ensure area does not move off the stage edge.
+        if (newStartX < 0) {
+            newStartX = 0;
+            newLastX = newStartX + (selectionWidth - 1);
+        } else if (newLastX > this.width - 1) {
+            newLastX = this.width - 1;
+            newStartX = newLastX - (selectionWidth - 1);
+        }
+
+        if (newStartY < 0) {
+            newStartY = 0;
+            newLastY = newStartY + (selectionHeight - 1);
+        } else if (newLastY > this.height - 1) {
+            newLastY = this.height - 1;
+            newStartY = newLastY - (selectionHeight - 1);
+        }
+        // Update selection rectangle props, then announce
+        // move direction to screen reader.
+
+        this._startX = newStartX;
+        this._startY = newStartY;
+        this._lastX = newLastX;
+        this._lastY = newLastY;
+
+        this._updateSelectionRect();
+        let directionString = '';
+        switch (direction) {
+        case St.DirectionType.LEFT:
+            directionString = _('Left');
+            break;
+        case St.DirectionType.RIGHT:
+            directionString = _('Right');
+            break;
+        case St.DirectionType.UP:
+            directionString = _('Up');
+            break;
+        case St.DirectionType.DOWN:
+            directionString = _('Down');
+            break;
+        }
+
+        const message = _('Move Selection %s'.format(directionString));
+        this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
+    }
+
     _resizeInDirection(direction) {
         let newStartX = this._startX;
         let newStartY = this._startY;
@@ -2338,7 +2410,11 @@ export const ScreenshotUI = GObject.registerClass({
                     this._screenSelectors.find(selector => selector.checked) ?? null;
                 this.navigate_focus(screen, direction, false);
             } else if (this._selectionButton.checked) {
-                this._areaSelector._resizeInDirection(direction);
+                const [pressed,,] = event.get_key_state();
+                if (pressed & Clutter.ModifierType.MOD1_MASK)
+                    this._areaSelector._moveInDirection(direction);
+                else
+                    this._areaSelector._resizeInDirection(direction);
             }
 
             return Clutter.EVENT_STOP;
