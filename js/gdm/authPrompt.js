@@ -666,12 +666,22 @@ export const AuthPrompt = GObject.registerClass({
             opacity: 0,
             visible: true,
         });
-        this.updateSensitivity({sensitive: false});
+        // Don't disable sensitivity on preemptive input
+        if (!this._preemptiveInput)
+            this.updateSensitivity({sensitive: false});
+
         element.ease({
             opacity: 255,
             duration: MESSAGE_FADE_OUT_ANIMATION_TIME,
             transition: Clutter.AnimationMode.EASE_OUT_QUAD,
-            onComplete: () => this.updateSensitivity({sensitive: true}),
+            onComplete: () => {
+                this.updateSensitivity({sensitive: true});
+                this._preemptiveInput = false;
+            },
+            onStopped: isFinished => {
+                if (!isFinished)
+                    this._preemptiveInput = false;
+            },
         });
     }
 
@@ -782,7 +792,7 @@ export const AuthPrompt = GObject.registerClass({
     }
 
     reset(params) {
-        const {reuseEntryText, softReset} = Params.parse(params, {
+        let {reuseEntryText, softReset} = Params.parse(params, {
             reuseEntryText: false,
             softReset: false,
         });
@@ -796,6 +806,8 @@ export const AuthPrompt = GObject.registerClass({
 
         if (this._userVerifier)
             this._userVerifier.cancel();
+
+        reuseEntryText = reuseEntryText || this._preemptiveInput;
 
         this._queryingService = null;
         this.clear({reuseEntryText});
@@ -832,11 +844,9 @@ export const AuthPrompt = GObject.registerClass({
         this.emit('reset', resetType);
     }
 
-    addCharacter(unichar) {
-        if (!this._entry.visible)
-            return;
-
-        this._entry.grab_key_focus();
+    startPreemptiveInput(unichar) {
+        this._preemptiveInput = true;
+        this.updateSensitivity({sensitive: true});
         this._entry.clutter_text.insert_unichar(unichar);
     }
 
