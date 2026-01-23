@@ -1376,7 +1376,9 @@ const NMVpnConnectionItem = GObject.registerClass({
 
 const NMToggle = GObject.registerClass({
     Signals: {
-        'activation-failed': {},
+        'activation-failed': {
+            param_types: [GObject.TYPE_INT],
+        },
     },
 }, class NMToggle extends QuickMenuToggle {
     constructor() {
@@ -1616,7 +1618,7 @@ class NMVpnToggle extends NMToggle {
 
         const item = new NMVpnConnectionItem(this, connection);
         item.connectObject(
-            'activation-failed', () => this.emit('activation-failed'),
+            'activation-failed', () => this.emit('activation-failed', NM.DeviceStateReason.NONE),
             this);
         this._addItem(connection, item);
 
@@ -1733,7 +1735,7 @@ class NMDeviceToggle extends NMToggle {
            cancelled the agent dialog */
         if (newState === NM.DeviceState.FAILED &&
             reason !== NM.DeviceStateReason.NO_SECRETS)
-            this.emit('activation-failed');
+            this.emit('activation-failed', reason);
     }
 
     _createDeviceMenuItem(_device) {
@@ -2104,7 +2106,7 @@ class Indicator extends SystemIndicator {
 
         this.quickSettingsItems.forEach(toggle => {
             toggle.connectObject(
-                'activation-failed', () => this._onActivationFailed(),
+                'activation-failed', (_, reason) => this._onActivationFailed(reason),
                 this);
         });
 
@@ -2168,14 +2170,14 @@ class Indicator extends SystemIndicator {
         }
     }
 
-    _onActivationFailed() {
+    _onActivationFailed(reason) {
         this._notification?.destroy();
 
         const source = MessageTray.getSystemSource();
         this._notification = new MessageTray.Notification({
             source,
             title: _('Connection failed'),
-            body: _('Activation of network connection failed'),
+            body: this._reasonToLocalizedString(reason),
             iconName: 'network-error-symbolic',
             urgency: MessageTray.Urgency.HIGH,
             isTransient: true,
@@ -2184,6 +2186,12 @@ class Indicator extends SystemIndicator {
             () => (this._notification = null));
 
         source.addNotification(this._notification);
+    }
+
+    _reasonToLocalizedString(reason) {
+        if (reason === NM.DeviceStateReason.IP_CONFIG_UNAVAILABLE)
+            return _('IP configuration failed');
+        return _('Activation of network connection failed');
     }
 
     _syncMainConnection() {
