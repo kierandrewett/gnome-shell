@@ -206,6 +206,7 @@ class WorkspaceTracker {
 
         this._workspaceSettings = new Gio.Settings({schema_id: 'org.gnome.mutter'});
         this._workspaceSettings.connect('changed::dynamic-workspaces', this._queueCheckWorkspaces.bind(this));
+        this._workspaceSettings.connect('changed::per-monitor-workspaces', this._queueCheckWorkspaces.bind(this));
 
         this._nWorkspacesChanged();
     }
@@ -219,10 +220,6 @@ class WorkspaceTracker {
     }
 
     _checkWorkspaces() {
-        const workspaceManager = global.workspace_manager;
-        let i;
-        const emptyWorkspaces = [];
-
         if (!Meta.prefs_get_dynamic_workspaces()) {
             this._checkWorkspacesId = 0;
             return GLib.SOURCE_REMOVE;
@@ -231,6 +228,26 @@ class WorkspaceTracker {
         // Update workspaces only if Dynamic Workspace Management has not been paused by some other function
         if (this._pauseWorkspaceCheck)
             return GLib.SOURCE_CONTINUE;
+
+        const perMonitorWorkspaces = this._workspaceSettings.get_boolean('per-monitor-workspaces');
+        console.log(`WorkspaceTracker: per-monitor-workspaces=${perMonitorWorkspaces}`);
+        
+        if (perMonitorWorkspaces) {
+            // Per-monitor mode: check each monitor independently
+            this._checkWorkspacesPerMonitor();
+        } else {
+            // Classic global mode: check workspaces globally
+            this._checkWorkspacesGlobal();
+        }
+
+        this._checkWorkspacesId = 0;
+        return GLib.SOURCE_REMOVE;
+    }
+
+    _checkWorkspacesGlobal() {
+        const workspaceManager = global.workspace_manager;
+        let i;
+        const emptyWorkspaces = [];
 
         for (i = 0; i < this._workspaces.length; i++) {
             const lastRemoved = this._workspaces[i]._lastRemovedWindow;
@@ -288,9 +305,140 @@ class WorkspaceTracker {
             if (emptyWorkspaces[i] && i !== lastEmptyIndex)
                 workspaceManager.remove_workspace(this._workspaces[i], global.get_current_time());
         }
+    }
 
-        this._checkWorkspacesId = 0;
-        return GLib.SOURCE_REMOVE;
+    _checkWorkspacesPerMonitor() {
+        const workspaceManager = global.workspace_manager;
+        
+        // Safety check: ensure per-monitor APIs are available
+        if (typeof workspaceManager.get_workspaces_for_monitor !== 'function') {
+            console.warn('Per-monitor workspace APIs not available, falling back to global mode');
+            this._checkWorkspacesGlobal();
+            return;
+        }
+        console.log('WorkspaceTracker: checking per-monitor workspaces');
+        
+        // Check each monitor independently
+        const monitors = Main.layoutManager.monitors;
+        console.log(`WorkspaceTracker: ${monitors.length} monitors detected`);
+        
+        for (let monitorIndex = 0; monitorIndex < monitors.length; monitorIndex++)
+            this._checkWorkspacesForMonitor(monitorIndex);
+    }
+
+    _checkWorkspacesForMonitor(monitorIndex) {
+        const workspaceManager = global.workspace_manager;
+        
+        // Get workspaces for this specific monitor
+        const workspacesOnMonitor = workspaceManager.get_workspaces_for_monitor(monitorIndex);
+        if (!workspacesOnMonitor || workspacesOnMonitor.length === 0) {
+            console.warn(`WorkspaceTracker: No workspaces for monitor ${monitorIndex}`);
+            return;  // No workspaces on this monitor yet
+        }
+        
+        console.log(`WorkspaceTracker: Monitor ${monitorIndex} has ${workspacesOnMonitor.length} workspaces`);
+        
+        const emptyWorkspaces = [];
+        
+        // Mark workspaces as non-empty if they have content
+        for (let i = 0; i < workspacesOnMonitor.length; i++) {
+            const workspace = workspacesOnMonitor[i];
+            
+            if (this._workspaceHasContentOnMonitor(workspace, monitorIndex))
+                emptyWorkspaces[i] = false;
+            else
+                emptyWorkspaces[i] = true;
+        }
+        
+        // Ensure last workspace is empty
+        const lastIndex = workspacesOnMonitor.length - 1;
+        if (lastIndex < 0 || !emptyWorkspaces[lastIndex]) {
+            // Need to add empty workspace at end for this monitor
+            workspaceManager.append_new_workspace_for_monitor(
+                monitorIndex, false, global.get_current_time()
+            );
+            return; // Workspace added, will trigger another check
+        }
+        
+        // Ensure minimum 2 workspaces per monitor
+        if (workspacesOnMonitor.length < MIN_NUM_WORKSPACES) {
+            workspaceManager.append_new_workspace_for_monitor(
+                monitorIndex, false, global.get_current_time()
+            );
+            return; // Will trigger another check
+        }
+        
+        // Get active workspace for this monitor
+        const activeWs = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+        const activeIndex = workspacesOnMonitor.indexOf(activeWs);
+        if (activeIndex >= 0)
+            emptyWorkspaces[activeIndex] = false;
+        
+        const lastEmptyIndex = emptyWorkspaces.lastIndexOf(false) + 1;
+        
+        // Remove empty workspaces in the middle (keep last one)
+        // Go from end to avoid index changes
+        for (let i = lastIndex - 1; i >= 0; i--) {
+            if (workspacesOnMonitor.length <= MIN_NUM_WORKSPACES)
+                break;
+            if (emptyWorkspaces[i] && i !== lastEmptyIndex) {
+                const workspace = workspacesOnMonitor[i];
+                
+                // Don't remove active workspace
+                if (workspace === activeWs)
+                    continue;
+                
+                workspaceManager.remove_workspace(workspace, global.get_current_time());
+                return; // Removed a workspace, will trigger another check
+            }
+        }
+    }
+
+    _workspaceHasContentOnMonitor(workspace, monitorIndex) {
+        // Check windows on this workspace for this specific monitor
+        const windows = workspace.list_windows();
+        
+        for (let window of windows) {
+            // Skip sticky windows - they don't count as content for any specific workspace
+            if (window.is_on_all_workspaces())
+                continue;
+                
+            // Does this window belong to our monitor?
+            if (window.get_monitor() === monitorIndex)
+                return true;
+        }
+        
+        // Check for startup sequences - these reserve workspace space
+        // Note: Startup sequences aren't monitor-specific in current mutter API,
+        // so we check them globally and assume they apply to primary monitor
+        if (monitorIndex === Main.layoutManager.primaryIndex) {
+            const sequences = Shell.WindowTracker.get_default().get_startup_sequences();
+            for (let i = 0; i < sequences.length; i++) {
+                const index = sequences[i].get_workspace();
+                if (index === workspace.index())
+                    return true;
+            }
+        }
+        
+        // Check for keepAlive protection (temporary marker to prevent removal)
+        if (workspace._keepAliveId)
+            return true;
+            
+        // Check for lastRemovedWindow grace period
+        // If a dialog/splash was just closed, give the app time to open its main window
+        const lastRemoved = workspace._lastRemovedWindow;
+        if (lastRemoved) {
+            const windowType = lastRemoved.get_window_type();
+            if (windowType === Meta.WindowType.SPLASHSCREEN ||
+                windowType === Meta.WindowType.DIALOG ||
+                windowType === Meta.WindowType.MODAL_DIALOG) {
+                // Only count this for the monitor the window was on
+                if (lastRemoved.get_monitor() === monitorIndex)
+                    return true;
+            }
+        }
+        
+        return false;
     }
 
     keepWorkspaceAlive(workspace, duration) {
@@ -523,6 +671,7 @@ export class WindowManager {
         });
 
         this._shellwm.connect('switch-workspace', this._switchWorkspace.bind(this));
+        printerr('[WindowManager] Registered switch-workspace handler');
         this._shellwm.connect('show-tile-preview', this._showTilePreview.bind(this));
         this._shellwm.connect('hide-tile-preview', this._hideTilePreview.bind(this));
         this._shellwm.connect('show-window-menu', this._showWindowMenu.bind(this));
@@ -1110,6 +1259,11 @@ export class WindowManager {
 
     _shouldAnimate() {
         const overviewOpen = Main.overview.visible && !Main.overview.closing;
+        
+        // In per-monitor mode, we DO want animations even when overview is open
+        // because clicking a workspace thumbnail should show the transition
+        //const perMonitorWorkspaces = global.workspace_manager.per_monitor_workspaces; //this causes a crash and additional animation problems
+        
         return !(overviewOpen || this._workspaceAnimation.gestureActive);
     }
 
@@ -1604,14 +1758,20 @@ export class WindowManager {
     }
 
     _switchWorkspace(shellwm, from, to, direction) {
+        printerr(`[WindowManager] _switchWorkspace: from=${from}, to=${to}, direction=${direction}`);
+        printerr(`[WindowManager] hasWorkspaces=${Main.sessionMode.hasWorkspaces}, shouldAnimate=${this._shouldAnimate()}`);
+        
         if (!Main.sessionMode.hasWorkspaces || !this._shouldAnimate()) {
+            printerr(`[WindowManager] Skipping animation, completing immediately`);
             shellwm.completed_switch_workspace();
             return;
         }
 
+        printerr(`[WindowManager] Starting workspace switch animation`);
         this._switchInProgress = true;
 
         this._workspaceAnimation.animateSwitch(from, to, direction, () => {
+            printerr(`[WindowManager] Animation completed`);
             this._shellwm.completed_switch_workspace();
             this._switchInProgress = false;
         });
@@ -1720,6 +1880,29 @@ export class WindowManager {
         Main.panel.toggleQuickSettings();
     }
 
+    _getCurrentMonitorForWorkspaceSwitch() {
+        // Determine which monitor to switch based on:
+        // 1. Mouse cursor position (primary heuristic)
+        // 2. Focused window's monitor (fallback)
+        const pointer = global.get_pointer();
+        const monitors = Main.layoutManager.monitors;
+        
+        for (let i = 0; i < monitors.length; i++) {
+            const monitor = monitors[i];
+            if (pointer[0] >= monitor.x && pointer[0] < monitor.x + monitor.width &&
+                pointer[1] >= monitor.y && pointer[1] < monitor.y + monitor.height) {
+                return i;
+            }
+        }
+        
+        // Fallback: use focused window's monitor or primary
+        const focusWindow = display.get_focus_window();
+        if (focusWindow)
+            return focusWindow.get_monitor();
+        
+        return Main.layoutManager.primaryIndex;
+    }
+
     _showWorkspaceSwitcher(display, window, event, binding) {
         const workspaceManager = display.get_workspace_manager();
 
@@ -1770,7 +1953,19 @@ export class WindowManager {
             }
 
             direction = Meta.MotionDirection[target.toUpperCase()];
-            newWs = workspaceManager.get_active_workspace().get_neighbor(direction);
+            
+            // Get the active workspace for the current monitor in per-monitor mode
+            const isPerMonitorMode = this._isPerMonitorMode();
+            const currentMonitor = this._getCurrentMonitorForWorkspaceSwitch();
+            let activeWs;
+            
+            if (isPerMonitorMode && typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+                activeWs = workspaceManager.get_active_workspace_for_monitor(currentMonitor);
+            } else {
+                activeWs = workspaceManager.get_active_workspace();
+            }
+            
+            newWs = activeWs.get_neighbor(direction);
         } else if ((target > 0) && (target <= workspaceManager.n_workspaces)) {
             target--;
             newWs = workspaceManager.get_workspace_by_index(target);
@@ -1802,8 +1997,11 @@ export class WindowManager {
             direction !== Meta.MotionDirection.RIGHT)
             return;
 
+        // Determine current monitor for per-monitor mode
+        const currentMonitor = this._getCurrentMonitorForWorkspaceSwitch();
+        
         if (action === 'switch')
-            this.actionMoveWorkspace(newWs);
+            this.actionMoveWorkspace(newWs, currentMonitor);
         else
             this.actionMoveWindow(window, newWs);
 
@@ -1817,23 +2015,76 @@ export class WindowManager {
                     this._isWorkspacePrepended = false;
                 });
             }
-            this._workspaceSwitcherPopup.display(newWs.index());
+            
+            // In per-monitor mode, display the monitor-local workspace index
+            const isPerMonitorMode = this._isPerMonitorMode();
+            let displayIndex = newWs.index();
+            
+            if (isPerMonitorMode && newWs.monitor_index !== undefined) {
+                displayIndex = newWs.monitor_index;
+            }
+            
+            this._workspaceSwitcherPopup.display(displayIndex, currentMonitor);
         }
     }
 
-    actionMoveWorkspace(workspace) {
+    _isPerMonitorMode() {
+        const workspaceManager = global.workspace_manager;
+        // Check property first, fall back to API availability
+        if (workspaceManager.per_monitor_workspaces !== undefined)
+            return workspaceManager.per_monitor_workspaces;
+        // If property undefined, detect by API existence
+        return typeof workspaceManager.get_workspaces_for_monitor === 'function';
+    }
+
+    actionMoveWorkspace(workspace, monitor) {
         if (!Main.sessionMode.hasWorkspaces)
             return;
 
-        if (!workspace.active)
+        const workspaceManager = global.workspace_manager;
+        const isPerMonitorMode = this._isPerMonitorMode();
+        
+        // In per-monitor mode, check if workspace is active on the specific monitor
+        // Don't use workspace.active as it checks global state
+        let shouldActivate = false;
+        if (isPerMonitorMode && monitor !== undefined) {
+            if (typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+                const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(monitor);
+                // Compare by index, not object reference, as get_neighbor may return a different object instance
+                shouldActivate = (workspace.index() !== activeOnMonitor.index());
+            } else {
+                // API not available, fall back to global check
+                shouldActivate = !workspace.active;
+            }
+        } else {
+            // Classic mode: use global active state
+            shouldActivate = !workspace.active;
+        }
+        
+        if (shouldActivate) {
             workspace.activate(global.get_current_time());
+        }
     }
 
     actionMoveWindow(window, workspace) {
         if (!Main.sessionMode.hasWorkspaces)
             return;
 
-        if (!workspace.active) {
+        const workspaceManager = global.workspace_manager;
+        const isPerMonitorMode = this._isPerMonitorMode();
+        const windowMonitor = window.get_monitor();
+        
+        // In per-monitor mode, check if workspace is active on the window's monitor
+        let shouldActivate = false;
+        if (isPerMonitorMode) {
+            const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(windowMonitor);
+            shouldActivate = (workspace.index() !== activeOnMonitor.index());
+        } else {
+            // Classic mode: use global active state
+            shouldActivate = !workspace.active;
+        }
+        
+        if (shouldActivate) {
             // This won't have any effect for "always sticky" windows
             // (like desktop windows or docks)
 
@@ -1859,7 +2110,16 @@ export class WindowManager {
         const workspaceManager = global.workspace_manager;
         const vertical = workspaceManager.layout_rows === -1;
         const rtl = Clutter.get_default_text_direction() === Clutter.TextDirection.RTL;
-        const activeWs = workspaceManager.get_active_workspace();
+        
+        // In per-monitor mode, get active workspace for current monitor
+        const isPerMonitorMode = this._isPerMonitorMode();
+        const currentMonitor = this._getCurrentMonitorForWorkspaceSwitch();
+        let activeWs;
+        if (isPerMonitorMode) {
+            activeWs = workspaceManager.get_active_workspace_for_monitor(currentMonitor);
+        } else {
+            activeWs = workspaceManager.get_active_workspace();
+        }
         let ws;
         switch (direction) {
         case Clutter.ScrollDirection.UP:
@@ -1887,7 +2147,9 @@ export class WindowManager {
         default:
             return Clutter.EVENT_PROPAGATE;
         }
-        this.actionMoveWorkspace(ws);
+        
+        // Pass monitor parameter for per-monitor mode
+        this.actionMoveWorkspace(ws, currentMonitor);
 
         this._canScroll = false;
         GLib.timeout_add(GLib.PRIORITY_DEFAULT,

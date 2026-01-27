@@ -515,7 +515,15 @@ const CyclerPopup = GObject.registerClass({
         const window = this._items[this._selectedIndex];
         const ws = window.get_workspace();
         const workspaceManager = global.workspace_manager;
-        const activeWs = workspaceManager.get_active_workspace();
+        
+        // In per-monitor mode, check if window's workspace is active on its monitor
+        let activeWs;
+        if (workspaceManager.per_monitor_workspaces) {
+            const windowMonitor = window.get_monitor();
+            activeWs = workspaceManager.get_active_workspace_for_monitor(windowMonitor);
+        } else {
+            activeWs = workspaceManager.get_active_workspace();
+        }
 
         if (window.minimized) {
             Main.wm.skipNextEffect(window.get_compositor_private());
@@ -558,7 +566,15 @@ class GroupCyclerPopup extends CyclerPopup {
 
         if (this._settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-            const workspace = workspaceManager.get_active_workspace();
+            let workspace;
+            if (workspaceManager.per_monitor_workspaces) {
+                // Use focused window's monitor to determine active workspace
+                const focusWindow = global.display.focus_window;
+                const monitorIndex = focusWindow ? focusWindow.get_monitor() : Main.layoutManager.primaryIndex;
+                workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+            } else {
+                workspace = workspaceManager.get_active_workspace();
+            }
             appWindows = appWindows.filter(
                 window => window.located_on_workspace(workspace));
         }
@@ -596,8 +612,15 @@ class WindowSwitcherPopup extends SwitcherPopup.SwitcherPopup {
 
         if (this._settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-
-            workspace = workspaceManager.get_active_workspace();
+            
+            if (workspaceManager.per_monitor_workspaces) {
+                // Use focused window's monitor to determine active workspace
+                const focusWindow = global.display.focus_window;
+                const monitorIndex = focusWindow ? focusWindow.get_monitor() : Main.layoutManager.primaryIndex;
+                workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+            } else {
+                workspace = workspaceManager.get_active_workspace();
+            }
         }
 
         return getWindows(workspace);
@@ -648,8 +671,15 @@ class WindowCyclerPopup extends CyclerPopup {
 
         if (this._settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-
-            workspace = workspaceManager.get_active_workspace();
+            
+            if (workspaceManager.per_monitor_workspaces) {
+                // Use focused window's monitor to determine active workspace
+                const focusWindow = global.display.focus_window;
+                const monitorIndex = focusWindow ? focusWindow.get_monitor() : Main.layoutManager.primaryIndex;
+                workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+            } else {
+                workspace = workspaceManager.get_active_workspace();
+            }
         }
 
         return getWindows(workspace);
@@ -707,8 +737,15 @@ class AppSwitcher extends SwitcherPopup.SwitcherList {
         let workspace = null;
         if (settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-
-            workspace = workspaceManager.get_active_workspace();
+            
+            if (workspaceManager.per_monitor_workspaces) {
+                // Use focused window's monitor to determine active workspace
+                const focusWindow = global.display.focus_window;
+                const monitorIndex = focusWindow ? focusWindow.get_monitor() : Main.layoutManager.primaryIndex;
+                workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+            } else {
+                workspace = workspaceManager.get_active_workspace();
+            }
         }
 
         const allWindows = getWindows(workspace);

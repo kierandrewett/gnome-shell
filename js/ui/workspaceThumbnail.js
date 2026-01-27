@@ -248,7 +248,7 @@ export const WorkspaceThumbnail = GObject.registerClass({
         this._delegate = this;
 
         this.metaWorkspace = metaWorkspace;
-        this.monitorIndex = monitorIndex;
+        this._monitorIndex = monitorIndex;
 
         this._removed = false;
 
@@ -260,7 +260,7 @@ export const WorkspaceThumbnail = GObject.registerClass({
 
         this.connect('destroy', this._onDestroy.bind(this));
 
-        const workArea = Main.layoutManager.getWorkAreaForMonitor(this.monitorIndex);
+        const workArea = Main.layoutManager.getWorkAreaForMonitor(this._monitorIndex);
         this.setPorthole(workArea.x, workArea.y, workArea.width, workArea.height);
 
         const windows = global.get_window_actors().filter(actor => {
@@ -419,12 +419,12 @@ export const WorkspaceThumbnail = GObject.registerClass({
     }
 
     _windowEnteredMonitor(metaDisplay, monitorIndex, metaWin) {
-        if (monitorIndex === this.monitorIndex)
+        if (monitorIndex === this._monitorIndex)
             this._doAddWindow(metaWin);
     }
 
     _windowLeftMonitor(metaDisplay, monitorIndex, metaWin) {
-        if (monitorIndex === this.monitorIndex)
+        if (monitorIndex === this._monitorIndex)
             this._doRemoveWindow(metaWin);
     }
 
@@ -455,7 +455,7 @@ export const WorkspaceThumbnail = GObject.registerClass({
     _isMyWindow(actor) {
         const win = actor.meta_window;
         return win.located_on_workspace(this.metaWorkspace) &&
-            (win.get_monitor() === this.monitorIndex);
+            (win.get_monitor() === this._monitorIndex);
     }
 
     // Tests if @win should be shown in the Overview
@@ -507,8 +507,21 @@ export const WorkspaceThumbnail = GObject.registerClass({
         if (this.state > ThumbnailState.NORMAL)
             return;
 
+        const wsIndex = this.metaWorkspace.index();
+        printerr(`[WorkspaceThumbnail] activate: workspace global index=${wsIndex}, monitorIndex=${this._monitorIndex}`);
+
         // a click on the already current workspace should go back to the main view
-        if (this.metaWorkspace.active)
+        // In per-monitor mode, check if workspace is active on this specific monitor
+        const workspaceManager = global.workspace_manager;
+        let isActive = false;
+        if (workspaceManager.per_monitor_workspaces) {
+            const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            isActive = (this.metaWorkspace === activeOnMonitor);
+        } else {
+            isActive = this.metaWorkspace.active;
+        }
+
+        if (isActive)
             Main.overview.hide();
         else
             this.metaWorkspace.activate(time);
@@ -546,7 +559,7 @@ export const WorkspaceThumbnail = GObject.registerClass({
 
             const metaWindow = win.get_meta_window();
             Main.moveWindowToMonitorAndWorkspace(metaWindow,
-                this.monitorIndex, this.metaWorkspace.index());
+                this._monitorIndex, this.metaWorkspace.index());
             return true;
         } else if (source.app && source.app.can_open_new_window()) {
             if (source.animateLaunchAtPos)
@@ -696,7 +709,8 @@ export const ThumbnailsBox = GObject.registerClass({
     }
 
     _updateShouldShow() {
-        const {nWorkspaces} = global.workspace_manager;
+        const workspaces = this._getWorkspaces();
+        const nWorkspaces = workspaces.length;
         const shouldShow = this._settings.get_boolean('dynamic-workspaces')
             ? nWorkspaces > NUM_WORKSPACES_THRESHOLD
             : nWorkspaces > 1;
@@ -711,7 +725,29 @@ export const ThumbnailsBox = GObject.registerClass({
     _updateIndicator() {
         const {value} = this._scrollAdjustment;
         const {workspaceManager} = global;
-        const activeIndex = workspaceManager.get_active_workspace_index();
+        
+        let activeIndex;
+        // Per-monitor workspaces: get active workspace for this monitor
+        if (this._settings.get_boolean('per-monitor-workspaces') &&
+            typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            if (activeWorkspace) {
+                // Find this workspace in our filtered list
+                const workspaces = this._getWorkspaces();
+                activeIndex = workspaces.indexOf(activeWorkspace);
+                if (activeIndex === -1) {
+                    // Workspace not in our list - shouldn't happen
+                    console.warn(`Active workspace for monitor ${this._monitorIndex} not found in workspace list`);
+                    activeIndex = workspaceManager.get_active_workspace_index();
+                }
+            } else {
+                // API returned null - fall back to global
+                activeIndex = workspaceManager.get_active_workspace_index();
+            }
+        } else {
+            // Classic mode: use global active workspace
+            activeIndex = workspaceManager.get_active_workspace_index();
+        }
 
         this._animatingIndicator = value !== activeIndex;
 
@@ -936,6 +972,32 @@ export const ThumbnailsBox = GObject.registerClass({
         }
     }
 
+    _getWorkspaces() {
+        const {workspaceManager} = global;
+        
+        // Per-monitor workspaces: only show workspaces for this monitor
+        if (this._settings.get_boolean('per-monitor-workspaces')) {
+            // Check if mutter API is available
+            if (typeof workspaceManager.get_workspaces_for_monitor === 'function') {
+                const workspaces = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+                if (workspaces) {
+                    return workspaces;
+                }
+                // API returned null - fall through to global mode
+                console.warn(`Per-monitor workspaces enabled but get_workspaces_for_monitor returned null for monitor ${this._monitorIndex}`);
+            } else {
+                // API not available - fall back to global mode
+                console.warn('Per-monitor workspaces enabled but get_workspaces_for_monitor API not available');
+            }
+        }
+        
+        // Classic global mode: show all workspaces
+        const workspaces = [];
+        for (let i = 0; i < workspaceManager.n_workspaces; i++)
+            workspaces.push(workspaceManager.get_workspace_by_index(i));
+        return workspaces;
+    }
+
     _createThumbnails() {
         if (this._thumbnails.length > 0)
             return;
@@ -963,7 +1025,9 @@ export const ThumbnailsBox = GObject.registerClass({
         for (const key in ThumbnailState)
             this._stateCounts[ThumbnailState[key]] = 0;
 
-        this.addThumbnails(0, workspaceManager.n_workspaces);
+        // Use filtered workspace list for per-monitor mode
+        const workspaces = this._getWorkspaces();
+        this.addThumbnails(0, workspaces.length);
 
         this._updateShouldShow();
     }
@@ -983,9 +1047,9 @@ export const ThumbnailsBox = GObject.registerClass({
     _workspacesChanged() {
         const validThumbnails =
             this._thumbnails.filter(t => t.state <= ThumbnailState.NORMAL);
-        const workspaceManager = global.workspace_manager;
+        const workspaces = this._getWorkspaces();
         const oldNumWorkspaces = validThumbnails.length;
-        const newNumWorkspaces = workspaceManager.n_workspaces;
+        const newNumWorkspaces = workspaces.length;
 
         if (newNumWorkspaces > oldNumWorkspaces) {
             this.addThumbnails(oldNumWorkspaces, newNumWorkspaces - oldNumWorkspaces);
@@ -993,7 +1057,7 @@ export const ThumbnailsBox = GObject.registerClass({
             let removedIndex;
             const removedNum = oldNumWorkspaces - newNumWorkspaces;
             for (let w = 0; w < oldNumWorkspaces; w++) {
-                const metaWorkspace = workspaceManager.get_workspace_by_index(w);
+                const metaWorkspace = workspaces[w];
                 if (this._thumbnails[w].metaWorkspace !== metaWorkspace) {
                     removedIndex = w;
                     break;
@@ -1007,10 +1071,14 @@ export const ThumbnailsBox = GObject.registerClass({
     }
 
     addThumbnails(start, count) {
-        const workspaceManager = global.workspace_manager;
+        const workspaces = this._getWorkspaces();
 
         for (let k = start; k < start + count; k++) {
-            const metaWorkspace = workspaceManager.get_workspace_by_index(k);
+            const metaWorkspace = workspaces[k];
+            if (!metaWorkspace) {
+                console.warn(`addThumbnails: workspace at index ${k} is undefined`);
+                continue;
+            }
             const thumbnail = new WorkspaceThumbnail(metaWorkspace, this._monitorIndex);
             thumbnail.setPorthole(
                 this._porthole.x, this._porthole.y,

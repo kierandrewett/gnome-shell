@@ -202,7 +202,15 @@ export const MonitorGroup = GObject.registerClass({
 
         const workspaceManager = global.workspace_manager;
         const vertical = workspaceManager.layout_rows === -1;
-        const activeWorkspace = workspaceManager.get_active_workspace();
+        
+        // In per-monitor mode, get active workspace for this specific monitor
+        let activeWorkspace;
+        if (workspaceManager.per_monitor_workspaces && 
+            typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+            activeWorkspace = workspaceManager.get_active_workspace_for_monitor(monitor.index);
+        } else {
+            activeWorkspace = workspaceManager.get_active_workspace();
+        }
 
         let x = 0;
         let y = 0;
@@ -240,9 +248,13 @@ export const MonitorGroup = GObject.registerClass({
                 this._workspacesAdjustment, 'value',
                 GObject.BindingFlags.SYNC_CREATE,
                 (bind, source) => {
+                    // In per-monitor mode, use array indices (0-3) not global workspace indices
+                    // source is the progress value (e.g., 0.5 when halfway through animation)
+                    const floor = Math.floor(source);
+                    const ceil = Math.ceil(source);
                     const indices = [
-                        workspaceIndices[Math.floor(source)],
-                        workspaceIndices[Math.ceil(source)],
+                        workspaceManager.per_monitor_workspaces ? floor : workspaceIndices[floor],
+                        workspaceManager.per_monitor_workspaces ? ceil : workspaceIndices[ceil],
                     ];
                     return [true, Util.lerp(...indices, source % 1.0)];
                 },
@@ -290,6 +302,11 @@ export const MonitorGroup = GObject.registerClass({
     getWorkspaceProgress(workspace) {
         const group = this._workspaceGroups.find(g =>
             g.workspace.index() === workspace.index());
+        if (!group) {
+            console.error(`[WorkspaceAnimation] Workspace ${workspace.index()} not found in monitor ${this._monitor.index} groups`);
+            console.error(`[WorkspaceAnimation] Available workspaces: ${this._workspaceGroups.map(g => g.workspace.index()).join(', ')}`);
+            return 0;
+        }
         return this._getWorkspaceGroupProgress(group);
     }
 
@@ -397,7 +414,15 @@ export class WorkspaceAnimationController {
                 monitor.index !== Main.layoutManager.primaryIndex)
                 continue;
 
-            const group = new MonitorGroup(monitor, workspaceIndices, this.movingWindow);
+            // In per-monitor mode, each monitor shows only its own workspaces
+            let monitorWorkspaceIndices = workspaceIndices;
+            if (workspaceManager.per_monitor_workspaces &&
+                typeof workspaceManager.get_workspaces_for_monitor === 'function') {
+                const workspaces = workspaceManager.get_workspaces_for_monitor(monitor.index);
+                monitorWorkspaceIndices = workspaces.map(ws => ws.index());
+            }
+
+            const group = new MonitorGroup(monitor, monitorWorkspaceIndices, this.movingWindow);
 
             Main.uiGroup.insert_child_above(group, global.window_group);
 
@@ -428,28 +453,73 @@ export class WorkspaceAnimationController {
     animateSwitch(from, to, direction, onComplete) {
         this._swipeTracker.enabled = false;
 
+        const workspaceManager = global.workspace_manager;
+        
+        printerr(`[WorkspaceAnimation] animateSwitch called: from=${from}, to=${to}`);
+        
+        // In per-monitor mode, determine which monitor is switching and use only its workspaces
         let workspaceIndices = [];
+        let switchingMonitorIndex = -1;
+        
+        if (workspaceManager.per_monitor_workspaces &&
+            typeof workspaceManager.get_workspaces_for_monitor === 'function') {
+            printerr(`[WorkspaceAnimation] Per-monitor mode active`);
+            // Find which monitor contains the 'from' workspace
+            for (let monitorIndex = 0; monitorIndex < Main.layoutManager.monitors.length; monitorIndex++) {
+                const monitorWorkspaces = workspaceManager.get_workspaces_for_monitor(monitorIndex);
+                const fromWorkspace = workspaceManager.get_workspace_by_index(from);
+                const toWorkspace = workspaceManager.get_workspace_by_index(to);
+                
+                if (monitorWorkspaces.some(ws => ws === fromWorkspace)) {
+                    switchingMonitorIndex = monitorIndex;
+                    printerr(`[WorkspaceAnimation] Monitor ${monitorIndex} is switching`);
+                    
+                    // Get the two workspaces involved in the switch for this monitor
+                    const fromMonitorIndex = monitorWorkspaces.indexOf(fromWorkspace);
+                    const toMonitorIndex = monitorWorkspaces.indexOf(toWorkspace);
+                    
+                    switch (direction) {
+                    case Meta.MotionDirection.UP:
+                    case Meta.MotionDirection.LEFT:
+                    case Meta.MotionDirection.UP_LEFT:
+                    case Meta.MotionDirection.UP_RIGHT:
+                        workspaceIndices = [to, from];
+                        break;
+                    case Meta.MotionDirection.DOWN:
+                    case Meta.MotionDirection.RIGHT:
+                    case Meta.MotionDirection.DOWN_LEFT:
+                    case Meta.MotionDirection.DOWN_RIGHT:
+                        workspaceIndices = [from, to];
+                        break;
+                    }
+                    break;
+                }
+            }
+        } else {
+            // Classic mode: use global workspace indices
+            switch (direction) {
+            case Meta.MotionDirection.UP:
+            case Meta.MotionDirection.LEFT:
+            case Meta.MotionDirection.UP_LEFT:
+            case Meta.MotionDirection.UP_RIGHT:
+                workspaceIndices = [to, from];
+                break;
 
-        switch (direction) {
-        case Meta.MotionDirection.UP:
-        case Meta.MotionDirection.LEFT:
-        case Meta.MotionDirection.UP_LEFT:
-        case Meta.MotionDirection.UP_RIGHT:
-            workspaceIndices = [to, from];
-            break;
-
-        case Meta.MotionDirection.DOWN:
-        case Meta.MotionDirection.RIGHT:
-        case Meta.MotionDirection.DOWN_LEFT:
-        case Meta.MotionDirection.DOWN_RIGHT:
-            workspaceIndices = [from, to];
-            break;
+            case Meta.MotionDirection.DOWN:
+            case Meta.MotionDirection.RIGHT:
+            case Meta.MotionDirection.DOWN_LEFT:
+            case Meta.MotionDirection.DOWN_RIGHT:
+                workspaceIndices = [from, to];
+                break;
+            }
         }
 
         if (Clutter.get_default_text_direction() === Clutter.TextDirection.RTL &&
             direction !== Meta.MotionDirection.UP &&
             direction !== Meta.MotionDirection.DOWN)
             workspaceIndices.reverse();
+
+        printerr(`[WorkspaceAnimation] Preparing switch with indices: ${workspaceIndices.join(', ')}`);
 
         this._prepareWorkspaceSwitch(workspaceIndices);
         this._switchData.inProgress = true;
@@ -458,23 +528,41 @@ export class WorkspaceAnimationController {
         const toWs = global.workspace_manager.get_workspace_by_index(to);
 
         for (const monitorGroup of this._switchData.monitors) {
-            monitorGroup.progress = monitorGroup.getWorkspaceProgress(fromWs);
-            const progress = monitorGroup.getWorkspaceProgress(toWs);
+            printerr(`[WorkspaceAnimation] Processing monitor ${monitorGroup.index}`);
+            
+            // In per-monitor mode, only animate the monitor that's actually switching
+            if (workspaceManager.per_monitor_workspaces && 
+                switchingMonitorIndex !== -1 && 
+                monitorGroup.index !== switchingMonitorIndex) {
+                printerr(`[WorkspaceAnimation] Skipping monitor ${monitorGroup.index}`);
+                continue;
+            }
+            
+            const fromProgress = monitorGroup.getWorkspaceProgress(fromWs);
+            const toProgress = monitorGroup.getWorkspaceProgress(toWs);
+            
+            printerr(`[WorkspaceAnimation] Monitor ${monitorGroup.index}: from=${fromProgress} to=${toProgress}`);
+            
+            monitorGroup.progress = fromProgress;
 
             const params = {
                 duration: WINDOW_ANIMATION_TIME,
                 mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             };
 
-            if (monitorGroup.index === Main.layoutManager.primaryIndex) {
+            if (monitorGroup.index === Main.layoutManager.primaryIndex ||
+                (workspaceManager.per_monitor_workspaces && 
+                 monitorGroup.index === switchingMonitorIndex)) {
                 params.onComplete = () => {
+                    printerr(`[WorkspaceAnimation] Animation complete`);
                     this._finishWorkspaceSwitch(this._switchData);
                     onComplete();
                     this._swipeTracker.enabled = true;
                 };
             }
 
-            monitorGroup.ease_property('progress', progress, params);
+            printerr(`[WorkspaceAnimation] Calling ease_property on monitor ${monitorGroup.index}`);
+            monitorGroup.ease_property('progress', toProgress, params);
         }
     }
 

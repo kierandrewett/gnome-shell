@@ -178,6 +178,8 @@ class WorkspaceIndicators extends St.BoxLayout {
     _updateExpansion() {
         const nIndicators = this._getActiveIndicators().length;
         const activeWorkspace = this._workspacesAdjustment.value;
+        
+        printerr(`[Panel] _updateExpansion: adjustment.value=${activeWorkspace}, nIndicators=${nIndicators}, upper=${this._workspacesAdjustment.upper}`);
 
         let widthMultiplier;
         if (nIndicators <= 2)
@@ -753,7 +755,16 @@ class Panel extends St.Widget {
 
     _getDraggableWindowForPosition(stageX) {
         const workspaceManager = global.workspace_manager;
-        const windows = workspaceManager.get_active_workspace().list_windows();
+        
+        // In per-monitor mode, get windows from primary monitor's active workspace
+        let windows;
+        if (workspaceManager.per_monitor_workspaces) {
+            const primaryMonitor = Main.layoutManager.primaryIndex;
+            const activeWs = workspaceManager.get_active_workspace_for_monitor(primaryMonitor);
+            windows = activeWs.list_windows();
+        } else {
+            windows = workspaceManager.get_active_workspace().list_windows();
+        }
         const allWindowsByStacking =
             global.display.sort_windows_by_stacking(windows).reverse();
 
