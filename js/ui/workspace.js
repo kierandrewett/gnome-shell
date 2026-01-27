@@ -1456,7 +1456,7 @@ class Workspace extends St.Widget {
             // While unused in our own drag sources, shellWorkspaceLaunch allows
             // extensions to define custom actions for their drag sources.
             source.shellWorkspaceLaunch({
-                workspace: workspaceIndex,
+                workspace: workspace.index(),
                 timestamp: time,
             });
             return true;

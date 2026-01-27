@@ -516,7 +516,7 @@ export const WorkspaceThumbnail = GObject.registerClass({
         let isActive = false;
         if (workspaceManager.per_monitor_workspaces) {
             const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
-            isActive = (this.metaWorkspace === activeOnMonitor);
+            isActive = this.metaWorkspace === activeOnMonitor;
         } else {
             isActive = this.metaWorkspace.active;
         }
@@ -727,7 +727,7 @@ export const ThumbnailsBox = GObject.registerClass({
     _updateIndicator() {
         const {value} = this._scrollAdjustment;
         const {workspaceManager} = global;
-        
+
         let activeIndex;
         // Per-monitor workspaces: get active workspace for this monitor
         if (this._settings.get_boolean('per-monitor-workspaces') &&
@@ -976,15 +976,15 @@ export const ThumbnailsBox = GObject.registerClass({
 
     _getWorkspaces() {
         const {workspaceManager} = global;
-        
+
         // Per-monitor workspaces: only show workspaces for this monitor
         if (this._settings.get_boolean('per-monitor-workspaces')) {
             // Check if mutter API is available
             if (typeof workspaceManager.get_workspaces_for_monitor === 'function') {
                 const workspaces = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
-                if (workspaces) {
+                if (workspaces)
                     return workspaces;
-                }
+
                 // API returned null - fall through to global mode
                 console.warn(`Per-monitor workspaces enabled but get_workspaces_for_monitor returned null for monitor ${this._monitorIndex}`);
             } else {
@@ -992,7 +992,7 @@ export const ThumbnailsBox = GObject.registerClass({
                 console.warn('Per-monitor workspaces enabled but get_workspaces_for_monitor API not available');
             }
         }
-        
+
         // Classic global mode: show all workspaces
         const workspaces = [];
         for (let i = 0; i < workspaceManager.n_workspaces; i++)

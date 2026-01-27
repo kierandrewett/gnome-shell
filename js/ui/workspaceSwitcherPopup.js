@@ -46,7 +46,7 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
 
         let numWorkspaces = workspaceManager.n_workspaces;
         let workspacesToShow = [];
-        
+
         // In per-monitor mode, show only workspaces for this monitor
         if (isPerMonitorMode && typeof workspaceManager.get_workspaces_for_monitor === 'function') {
             try {
@@ -116,7 +116,7 @@ class WorkspaceSwitcherPopup extends Clutter.Actor {
 
     _redisplayAllPopups() {
         const isPerMonitorMode = this.first_child?._isPerMonitorMode?.() || false;
-        
+
         for (const popup of this) {
             // In per-monitor mode, only show/redisplay the popup for the current monitor
             if (isPerMonitorMode && popup._monitorIndex !== this._currentMonitor) {

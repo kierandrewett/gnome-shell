@@ -202,15 +202,14 @@ export const MonitorGroup = GObject.registerClass({
 
         const workspaceManager = global.workspace_manager;
         const vertical = workspaceManager.layout_rows === -1;
-        
+
         // In per-monitor mode, get active workspace for this specific monitor
         let activeWorkspace;
-        if (workspaceManager.per_monitor_workspaces && 
-            typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+        if (workspaceManager.per_monitor_workspaces)
             activeWorkspace = workspaceManager.get_active_workspace_for_monitor(monitor.index);
-        } else {
+        else
             activeWorkspace = workspaceManager.get_active_workspace();
-        }
+
 
         let x = 0;
         let y = 0;
@@ -454,30 +453,25 @@ export class WorkspaceAnimationController {
         this._swipeTracker.enabled = false;
 
         const workspaceManager = global.workspace_manager;
-        
+
         printerr(`[WorkspaceAnimation] animateSwitch called: from=${from}, to=${to}`);
-        
+
         // In per-monitor mode, determine which monitor is switching and use only its workspaces
         let workspaceIndices = [];
         let switchingMonitorIndex = -1;
-        
+
         if (workspaceManager.per_monitor_workspaces &&
             typeof workspaceManager.get_workspaces_for_monitor === 'function') {
-            printerr(`[WorkspaceAnimation] Per-monitor mode active`);
+            printerr('[WorkspaceAnimation] Per-monitor mode active');
             // Find which monitor contains the 'from' workspace
             for (let monitorIndex = 0; monitorIndex < Main.layoutManager.monitors.length; monitorIndex++) {
                 const monitorWorkspaces = workspaceManager.get_workspaces_for_monitor(monitorIndex);
                 const fromWorkspace = workspaceManager.get_workspace_by_index(from);
-                const toWorkspace = workspaceManager.get_workspace_by_index(to);
-                
+
                 if (monitorWorkspaces.some(ws => ws === fromWorkspace)) {
                     switchingMonitorIndex = monitorIndex;
                     printerr(`[WorkspaceAnimation] Monitor ${monitorIndex} is switching`);
-                    
-                    // Get the two workspaces involved in the switch for this monitor
-                    const fromMonitorIndex = monitorWorkspaces.indexOf(fromWorkspace);
-                    const toMonitorIndex = monitorWorkspaces.indexOf(toWorkspace);
-                    
+
                     switch (direction) {
                     case Meta.MotionDirection.UP:
                     case Meta.MotionDirection.LEFT:
@@ -529,20 +523,20 @@ export class WorkspaceAnimationController {
 
         for (const monitorGroup of this._switchData.monitors) {
             printerr(`[WorkspaceAnimation] Processing monitor ${monitorGroup.index}`);
-            
+
             // In per-monitor mode, only animate the monitor that's actually switching
-            if (workspaceManager.per_monitor_workspaces && 
-                switchingMonitorIndex !== -1 && 
+            if (workspaceManager.per_monitor_workspaces &&
+                switchingMonitorIndex !== -1 &&
                 monitorGroup.index !== switchingMonitorIndex) {
                 printerr(`[WorkspaceAnimation] Skipping monitor ${monitorGroup.index}`);
                 continue;
             }
-            
+
             const fromProgress = monitorGroup.getWorkspaceProgress(fromWs);
             const toProgress = monitorGroup.getWorkspaceProgress(toWs);
-            
+
             printerr(`[WorkspaceAnimation] Monitor ${monitorGroup.index}: from=${fromProgress} to=${toProgress}`);
-            
+
             monitorGroup.progress = fromProgress;
 
             const params = {
@@ -551,10 +545,10 @@ export class WorkspaceAnimationController {
             };
 
             if (monitorGroup.index === Main.layoutManager.primaryIndex ||
-                (workspaceManager.per_monitor_workspaces && 
+                (workspaceManager.per_monitor_workspaces &&
                  monitorGroup.index === switchingMonitorIndex)) {
                 params.onComplete = () => {
-                    printerr(`[WorkspaceAnimation] Animation complete`);
+                    printerr('[WorkspaceAnimation] Animation complete');
                     this._finishWorkspaceSwitch(this._switchData);
                     onComplete();
                     this._swipeTracker.enabled = true;

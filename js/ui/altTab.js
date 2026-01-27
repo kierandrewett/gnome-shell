@@ -515,7 +515,7 @@ const CyclerPopup = GObject.registerClass({
         const window = this._items[this._selectedIndex];
         const ws = window.get_workspace();
         const workspaceManager = global.workspace_manager;
-        
+
         // In per-monitor mode, check if window's workspace is active on its monitor
         let activeWs;
         if (workspaceManager.per_monitor_workspaces) {
@@ -612,7 +612,7 @@ class WindowSwitcherPopup extends SwitcherPopup.SwitcherPopup {
 
         if (this._settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-            
+
             if (workspaceManager.per_monitor_workspaces) {
                 // Use focused window's monitor to determine active workspace
                 const focusWindow = global.display.focus_window;
@@ -671,7 +671,7 @@ class WindowCyclerPopup extends CyclerPopup {
 
         if (this._settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-            
+
             if (workspaceManager.per_monitor_workspaces) {
                 // Use focused window's monitor to determine active workspace
                 const focusWindow = global.display.focus_window;
@@ -737,7 +737,7 @@ class AppSwitcher extends SwitcherPopup.SwitcherList {
         let workspace = null;
         if (settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-            
+
             if (workspaceManager.per_monitor_workspaces) {
                 // Use focused window's monitor to determine active workspace
                 const focusWindow = global.display.focus_window;

@@ -505,18 +505,18 @@ class AdjustmentRegistry {
 
 function _loadWorkspacesAdjustment() {
     const {workspaceManager} = global;
-    
+
     // For per-monitor mode, use primary monitor's active workspace index
     let activeWorkspaceIndex;
     let nWorkspaces;
-    
+
     if (workspaceManager.per_monitor_workspaces &&
         typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
         // During initialization, layoutManager doesn't exist yet, but primary is always index 0
         const primaryIndex = 0;
         const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(primaryIndex);
         const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
-        
+
         if (activeWorkspace && workspacesForMonitor) {
             activeWorkspaceIndex = workspacesForMonitor.indexOf(activeWorkspace);
             nWorkspaces = workspacesForMonitor.length;
@@ -601,7 +601,7 @@ function _loadWorkspacesAdjustment() {
                 const primaryIndex = layoutManager.primaryIndex;
                 const toWorkspace = workspaceManager.get_workspace_by_index(to);
                 const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
-                
+
                 printerr(`[Main] switch-workspace: from=${_from}, to=${to} (global), primaryIndex=${primaryIndex}`);
                 if (toWorkspace && workspacesForMonitor) {
                     const monitorLocalIndex = workspacesForMonitor.indexOf(toWorkspace);
@@ -614,7 +614,7 @@ function _loadWorkspacesAdjustment() {
                         printerr(`[Main]   Workspace ${to} NOT on primary monitor - ignoring`);
                     }
                 } else {
-                    printerr(`[Main]   toWorkspace or workspacesForMonitor is null`);
+                    printerr('[Main]   toWorkspace or workspacesForMonitor is null');
                 }
             } else {
                 // Classic mode: use global index
@@ -958,18 +958,19 @@ export function activateWindow(window, time, workspaceNum) {
  * @param {Meta.Window} window - the window to move
  * @param {number} monitorIndex - the requested monitor
  * @param {number} workspaceIndex - the requested workspace
- * @param {bool} append - create workspace if it doesn't exist
+ * @param {bool} _append - create workspace if it doesn't exist
+ * @param {Meta.Workspace} workspace
  */
-export function moveWindowToMonitorAndWorkspace(window, monitorIndex, workspaceIndex, append = false, workspace = null) {
+export function moveWindowToMonitorAndWorkspace(window, monitorIndex, workspaceIndex, _append = false, workspace = null) {
     // We need to move the window before changing the workspace, because
     // the move itself could cause a workspace change if the window enters
     // the primary monitor
     printerr('[WorkspaceDisplay] Moving window to monitor', monitorIndex);
     // Get workspace object if not provided
-    if (!workspace) {
+    if (!workspace)
         workspace = global.workspace_manager.get_workspace_by_index(workspaceIndex);
-    }
-    
+
+
     if (window.get_monitor() !== monitorIndex) {
         // Wait for the monitor change to take effect
         const id = global.display.connect('window-entered-monitor',
