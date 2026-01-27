@@ -559,12 +559,14 @@ export const WorkspaceThumbnail = GObject.registerClass({
 
             const metaWindow = win.get_meta_window();
             Main.moveWindowToMonitorAndWorkspace(metaWindow,
-                this._monitorIndex, this.metaWorkspace.index());
+                this._monitorIndex, this.metaWorkspace.index(), false, this.metaWorkspace);
             return true;
         } else if (source.app && source.app.can_open_new_window()) {
             if (source.animateLaunchAtPos)
                 source.animateLaunchAtPos(actor.x, actor.y);
 
+            // app.open_new_window() expects GLOBAL workspace index
+            // (sets startup sequence workspace hint for mutter)
             source.app.open_new_window(this.metaWorkspace.index());
             return true;
         } else if (!source.app && source.shellWorkspaceLaunch) {

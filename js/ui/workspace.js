@@ -1427,39 +1427,30 @@ class Workspace extends St.Widget {
         const workspace = this.metaWorkspace
             ? this.metaWorkspace
             : workspaceManager.get_active_workspace();
-        
-        // In per-monitor mode, we need monitor-local workspace index for app launch
-        let workspaceIndex = workspace.index();
-        if (workspaceManager.per_monitor_workspaces &&
-            typeof workspaceManager.get_workspaces_for_monitor === 'function') {
-            const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this.monitorIndex);
-            workspaceIndex = workspacesForMonitor.findIndex(ws => ws === workspace);
-            if (workspaceIndex === -1) {
-                // Fallback to global index if not found
-                workspaceIndex = workspace.index();
-            }
-        }
 
         if (source.metaWindow) {
             const window = source.metaWindow;
             if (this._isMyWindow(window))
                 return false;
-
-            // In per-monitor mode, use workspace object directly to avoid index confusion
-            if (window.get_monitor() === this.monitorIndex) {
-                // Same monitor - just change workspace
-                window.change_workspace(workspace);
-            } else {
-                // Different monitor - move and change workspace
-                Main.moveWindowToMonitorAndWorkspace(window,
-                    this.monitorIndex, workspaceIndex, false, workspace);
-            }
+            Main.moveWindowToMonitorAndWorkspace(window,
+                this.monitorIndex, workspace.index());
+            // // In per-monitor mode, use workspace object directly to avoid index confusion
+            // if (window.get_monitor() === this.monitorIndex) {
+            //     // Same monitor - just change workspace
+            //     window.change_workspace(workspace);
+            // } else {
+            //     // Different monitor - move and change workspace
+            //     Main.moveWindowToMonitorAndWorkspace(window,
+            //         this.monitorIndex, workspace.index(), false, workspace);
+            // }
             return true;
         } else if (source.app && source.app.can_open_new_window()) {
             if (source.animateLaunchAtPos)
                 source.animateLaunchAtPos(actor.x, actor.y);
 
-            source.app.open_new_window(workspaceIndex);
+            // app.open_new_window() expects GLOBAL workspace index
+            // (sets startup sequence workspace hint for mutter)
+            source.app.open_new_window(workspace.index());
             return true;
         } else if (!source.app && source.shellWorkspaceLaunch) {
             // While unused in our own drag sources, shellWorkspaceLaunch allows
