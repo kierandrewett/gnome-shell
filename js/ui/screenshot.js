@@ -251,6 +251,7 @@ class UIAreaIndicator extends St.Widget {
     }
 });
 
+const CTRL_SELECTION_KEYBOARD_INCREMENT = 1;
 const SELECTION_KEYBOARD_INCREMENT = 5;
 
 const UIAreaSelector = GObject.registerClass({
@@ -341,7 +342,7 @@ const UIAreaSelector = GObject.registerClass({
         this._updateSelectionRect();
     }
 
-    _moveInDirection(direction) {
+    _moveInDirection(direction, increment) {
         const [,, selectionWidth, selectionHeight] = this.getGeometry();
 
         let newStartX = this._startX;
@@ -351,20 +352,20 @@ const UIAreaSelector = GObject.registerClass({
 
         switch (direction) {
         case St.DirectionType.LEFT:
-            newStartX -= SELECTION_KEYBOARD_INCREMENT;
-            newLastX -= SELECTION_KEYBOARD_INCREMENT;
+            newStartX -= increment;
+            newLastX -= increment;
             break;
         case St.DirectionType.RIGHT:
-            newStartX += SELECTION_KEYBOARD_INCREMENT;
-            newLastX += SELECTION_KEYBOARD_INCREMENT;
+            newStartX += increment;
+            newLastX += increment;
             break;
         case St.DirectionType.UP:
-            newStartY -= SELECTION_KEYBOARD_INCREMENT;
-            newLastY -= SELECTION_KEYBOARD_INCREMENT;
+            newStartY -= increment;
+            newLastY -= increment;
             break;
         case St.DirectionType.DOWN:
-            newStartY += SELECTION_KEYBOARD_INCREMENT;
-            newLastY += SELECTION_KEYBOARD_INCREMENT;
+            newStartY += increment;
+            newLastY += increment;
             break;
         }
 
@@ -413,7 +414,7 @@ const UIAreaSelector = GObject.registerClass({
         this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
     }
 
-    _resizeInDirection(direction) {
+    _resizeInDirection(direction, increment) {
         let newStartX = this._startX;
         let newStartY = this._startY;
         let newLastX = this._lastX;
@@ -429,9 +430,9 @@ const UIAreaSelector = GObject.registerClass({
                 this._currentSide = direction;
 
             if (this._currentSide === St.DirectionType.LEFT)
-                newStartX -= SELECTION_KEYBOARD_INCREMENT;
+                newStartX -= increment;
             else if (this._currentSide === St.DirectionType.RIGHT)
-                newLastX -= SELECTION_KEYBOARD_INCREMENT;
+                newLastX -= increment;
             break;
 
         case St.DirectionType.RIGHT:
@@ -440,9 +441,9 @@ const UIAreaSelector = GObject.registerClass({
                 this._currentSide = direction;
 
             if (this._currentSide === St.DirectionType.LEFT)
-                newStartX += SELECTION_KEYBOARD_INCREMENT;
+                newStartX += increment;
             else if (this._currentSide === St.DirectionType.RIGHT)
-                newLastX += SELECTION_KEYBOARD_INCREMENT;
+                newLastX += increment;
             break;
 
         case St.DirectionType.UP:
@@ -451,9 +452,9 @@ const UIAreaSelector = GObject.registerClass({
                 this._currentSide = direction;
 
             if (this._currentSide === St.DirectionType.UP)
-                newStartY -= SELECTION_KEYBOARD_INCREMENT;
+                newStartY -= increment;
             else if (this._currentSide === St.DirectionType.DOWN)
-                newLastY -= SELECTION_KEYBOARD_INCREMENT;
+                newLastY -= increment;
             break;
 
         case St.DirectionType.DOWN:
@@ -462,9 +463,9 @@ const UIAreaSelector = GObject.registerClass({
                 this._currentSide = direction;
 
             if (this._currentSide === St.DirectionType.UP)
-                newStartY += SELECTION_KEYBOARD_INCREMENT;
+                newStartY += increment;
             else if (this._currentSide === St.DirectionType.DOWN)
-                newLastY += SELECTION_KEYBOARD_INCREMENT;
+                newLastY += increment;
             break;
         }
 
@@ -2411,10 +2412,23 @@ export const ScreenshotUI = GObject.registerClass({
                 this.navigate_focus(screen, direction, false);
             } else if (this._selectionButton.checked) {
                 const [pressed,,] = event.get_key_state();
+
+                let increment;
+                if (pressed & Clutter.ModifierType.CONTROL_MASK) {
+                    increment = CTRL_SELECTION_KEYBOARD_INCREMENT;
+                } else if (pressed & Clutter.ModifierType.SHIFT_MASK) {
+                    if (direction === St.DirectionType.LEFT || direction === St.DirectionType.RIGHT)
+                        increment = Main.layoutManager.monitors[Main.layoutManager.primaryIndex].width;
+                    else if (direction === St.DirectionType.DOWN || direction === St.DirectionType.UP)
+                        increment = Main.layoutManager.monitors[Main.layoutManager.primaryIndex].width;
+                } else {
+                    increment = SELECTION_KEYBOARD_INCREMENT;
+                }
+
                 if (pressed & Clutter.ModifierType.MOD1_MASK)
-                    this._areaSelector._moveInDirection(direction);
+                    this._areaSelector._moveInDirection(direction, increment);
                 else
-                    this._areaSelector._resizeInDirection(direction);
+                    this._areaSelector._resizeInDirection(direction, increment);
             }
 
             return Clutter.EVENT_STOP;
