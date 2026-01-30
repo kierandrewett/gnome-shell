@@ -342,6 +342,71 @@ const UIAreaSelector = GObject.registerClass({
         this._updateSelectionRect();
     }
 
+    _attachCursorToCenter() {
+        const [leftX, topY, selectionWidth, selectionHeight] = this.getGeometry();
+        const [rightX, bottomY] = [leftX + selectionWidth - 1, topY + selectionHeight - 1];
+        const seat = global.stage.context.get_backend().get_default_seat();
+        const cursorX = ((rightX - leftX) / 2) + leftX;
+        const cursorY = ((topY - bottomY) / 2) + bottomY;
+
+        seat.warp_pointer(cursorX, cursorY);
+        this._updateCursor(cursorX, cursorY);
+    }
+
+    _attachCursorToSide(direction) {
+        const seat = global.stage.context.get_backend().get_default_seat();
+        const [leftX, topY, width, height] = this.getGeometry();
+        const [rightX, bottomY] = [leftX + width - 1, topY + height - 1];
+        let cursorX, cursorY;
+
+        switch (direction) {
+        case St.DirectionType.LEFT:
+            cursorX = leftX;
+            cursorY = ((topY - bottomY) / 2) + bottomY;
+            break;
+        case St.DirectionType.RIGHT:
+            cursorX = rightX;
+            cursorY = ((topY - bottomY) / 2) + bottomY;
+            break;
+        case St.DirectionType.UP:
+            cursorX = ((rightX - leftX) / 2) + leftX;
+            cursorY = topY;
+            break;
+        case St.DirectionType.DOWN:
+            cursorX = ((rightX - leftX) / 2) + leftX;
+            cursorY = bottomY;
+            break;
+        }
+        seat.warp_pointer(cursorX, cursorY);
+        this._updateCursor(cursorX, cursorY);
+    }
+
+    _attachCursor(direction) {
+        this._attachCursorToSide(direction);
+        this._currentSide = direction;
+        this._lastResizeDirection = direction;
+
+        // Announce change of attached side to screen reader.
+        let directionString = '';
+        switch (direction) {
+        case St.DirectionType.LEFT:
+            directionString = _('Left');
+            break;
+        case St.DirectionType.RIGHT:
+            directionString = _('Right');
+            break;
+        case St.DirectionType.UP:
+            directionString = _('Up');
+            break;
+        case St.DirectionType.DOWN:
+            directionString = _('Down');
+            break;
+        }
+
+        const message = _('Attach Selection %s'.format(directionString));
+        this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
+    }
+
     _moveInDirection(direction, increment) {
         const [,, selectionWidth, selectionHeight] = this.getGeometry();
 
@@ -412,23 +477,44 @@ const UIAreaSelector = GObject.registerClass({
 
         const message = _('Move Selection %s'.format(directionString));
         this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
+
+        // Update cursor to center of the selection rectangle
+        this._attachCursorToCenter();
     }
 
     _resizeInDirection(direction, increment) {
+        // If the direction is in the opposite plane to the last direction,
+        // and position cursor to new side. Return early so the first press
+        // in the new direction does not resize the selection.
+        if ((this._lastResizeDirection === St.DirectionType.UP ||
+            this._lastResizeDirection === St.DirectionType.DOWN) &&
+            direction === St.DirectionType.LEFT) {
+            this._attachCursor(direction);
+            return;
+        } else if ((this._lastResizeDirection === St.DirectionType.UP ||
+            this._lastResizeDirection === St.DirectionType.DOWN) &&
+            direction === St.DirectionType.RIGHT) {
+            this._attachCursor(direction);
+            return;
+        } else if ((this._lastResizeDirection === St.DirectionType.LEFT ||
+            this._lastResizeDirection === St.DirectionType.RIGHT) &&
+            direction === St.DirectionType.UP) {
+            this._attachCursor(direction);
+            return;
+        } else if ((this._lastResizeDirection === St.DirectionType.LEFT ||
+            this._lastResizeDirection === St.DirectionType.RIGHT) &&
+            direction === St.DirectionType.DOWN) {
+            this._attachCursor(direction);
+            return;
+        }
+
         let newStartX = this._startX;
         let newStartY = this._startY;
         let newLastX = this._lastX;
         let newLastY = this._lastY;
 
-        // Either move the current side of the area selected in the corresponding
-        // direction to the key just pressed if the pressed key is on the same plane,
-        // or switch to the opposite plane.
         switch (direction) {
         case St.DirectionType.LEFT:
-            if (this._lastResizeDirection === St.DirectionType.UP ||
-                this._lastResizeDirection === St.DirectionType.DOWN)
-                this._currentSide = direction;
-
             if (this._currentSide === St.DirectionType.LEFT)
                 newStartX -= increment;
             else if (this._currentSide === St.DirectionType.RIGHT)
@@ -436,10 +522,6 @@ const UIAreaSelector = GObject.registerClass({
             break;
 
         case St.DirectionType.RIGHT:
-            if (this._lastResizeDirection === St.DirectionType.UP ||
-                this._lastResizeDirection === St.DirectionType.DOWN)
-                this._currentSide = direction;
-
             if (this._currentSide === St.DirectionType.LEFT)
                 newStartX += increment;
             else if (this._currentSide === St.DirectionType.RIGHT)
@@ -447,10 +529,6 @@ const UIAreaSelector = GObject.registerClass({
             break;
 
         case St.DirectionType.UP:
-            if (this._lastResizeDirection === St.DirectionType.LEFT ||
-                this._lastResizeDirection === St.DirectionType.RIGHT)
-                this._currentSide = direction;
-
             if (this._currentSide === St.DirectionType.UP)
                 newStartY -= increment;
             else if (this._currentSide === St.DirectionType.DOWN)
@@ -458,10 +536,6 @@ const UIAreaSelector = GObject.registerClass({
             break;
 
         case St.DirectionType.DOWN:
-            if (this._lastResizeDirection === St.DirectionType.LEFT ||
-                this._lastResizeDirection === St.DirectionType.RIGHT)
-                this._currentSide = direction;
-
             if (this._currentSide === St.DirectionType.UP)
                 newStartY += increment;
             else if (this._currentSide === St.DirectionType.DOWN)
@@ -490,14 +564,16 @@ const UIAreaSelector = GObject.registerClass({
         else if (newLastY > this.height - 1)
             newLastY = this.height - 1;
 
-        // Update selection rectangle props, then announce
-        // change of direction to screen reader.
+        // Update selection rectangle props and cursor position/type, then
+        // announce change of direction to screen reader.
         this._startX = newStartX;
         this._startY = newStartY;
         this._lastX = newLastX;
         this._lastY = newLastY;
         this._lastResizeDirection = direction;
         this._updateSelectionRect();
+
+        this._attachCursorToSide(this._currentSide);
 
         let directionString = '';
         switch (direction) {
