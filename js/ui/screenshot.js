@@ -386,25 +386,22 @@ const UIAreaSelector = GObject.registerClass({
         this._currentSide = direction;
         this._lastResizeDirection = direction;
 
-        // Announce change of attached side to screen reader.
-        let directionString = '';
+        /* Translators: Emit message for Orca to read out to say we
+        anchored the cursor to a new side of the selection area. */
         switch (direction) {
         case St.DirectionType.LEFT:
-            directionString = _('Left');
+            this.get_accessible().emit('notification', _('Attach To Left'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.RIGHT:
-            directionString = _('Right');
+            this.get_accessible().emit('notification', _('Attach To Right'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.UP:
-            directionString = _('Up');
+            this.get_accessible().emit('notification', _('Attach To Top'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.DOWN:
-            directionString = _('Down');
+            this.get_accessible().emit('notification', _('Attach To Bottom'), Atk.Live.ASSERTIVE);
             break;
         }
-
-        const message = _('Attach Selection %s'.format(directionString));
-        this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
     }
 
     _moveInDirection(direction, increment) {
@@ -457,26 +454,24 @@ const UIAreaSelector = GObject.registerClass({
         this._startY = newStartY;
         this._lastX = newLastX;
         this._lastY = newLastY;
-
         this._updateSelectionRect();
-        let directionString = '';
+
+        /* Translators: Emit message for Orca to read out to say we
+        moved selection in the inputted direction. */
         switch (direction) {
         case St.DirectionType.LEFT:
-            directionString = _('Left');
+            this.get_accessible().emit('notification', _('Move Selection Left'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.RIGHT:
-            directionString = _('Right');
+            this.get_accessible().emit('notification', _('Move Selection Right'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.UP:
-            directionString = _('Up');
+            this.get_accessible().emit('notification', _('Move Selection Up'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.DOWN:
-            directionString = _('Down');
+            this.get_accessible().emit('notification', _('Move Selection Down'), Atk.Live.ASSERTIVE);
             break;
         }
-
-        const message = _('Move Selection %s'.format(directionString));
-        this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
 
         // Update cursor to center of the selection rectangle
         this._attachCursorToCenter();
@@ -573,26 +568,24 @@ const UIAreaSelector = GObject.registerClass({
         this._lastResizeDirection = direction;
         this._updateSelectionRect();
 
-        this._attachCursorToSide(this._currentSide);
-
-        let directionString = '';
+        /* Translators: Emit message for Orca to read out to say we
+        resize the selection area in the inputted direction. */
         switch (direction) {
         case St.DirectionType.LEFT:
-            directionString = _('Left');
+            this.get_accessible().emit('notification', _('Resize Selection Area Left'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.RIGHT:
-            directionString = _('Right');
+            this.get_accessible().emit('notification', _('Resize Selection Area Right'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.UP:
-            directionString = _('Up');
+            this.get_accessible().emit('notification', _('Resize Selection Area Up'), Atk.Live.ASSERTIVE);
             break;
         case St.DirectionType.DOWN:
-            directionString = _('Down');
+            this.get_accessible().emit('notification', _('Resize Selection Area Down'), Atk.Live.ASSERTIVE);
             break;
         }
 
-        const message = _('Resize Selection Area %s'.format(directionString));
-        this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
+        this._attachCursorToSide(this._currentSide);
     }
 
     getGeometry() {
@@ -1111,6 +1104,7 @@ class UIWindowSelectorWindowContent extends Clutter.Actor {
 
     _onDestroy() {
         this.remove_child(this._actor);
+
         this._actor.destroy();
         this._actor = null;
         this.remove_child(this._border);
@@ -2461,6 +2455,8 @@ export const ScreenshotUI = GObject.registerClass({
         if (this._selectionButton.checked &&
             (symbol === Clutter.KEY_r || symbol === Clutter.KEY_R)) {
             this._areaSelector._resetArea();
+            /* Translators: Emit message for Orca to read out to say we
+            reset the selection area. */
             this.get_accessible().emit('notification', _('Reset Selection Area'), Atk.Live.ASSERTIVE);
             return Clutter.EVENT_STOP;
         }
