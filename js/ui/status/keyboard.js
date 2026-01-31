@@ -378,7 +378,7 @@ export class InputSourceManager extends Signals.EventEmitter {
         this._ibusManager.connect('property-updated', this._ibusPropertyUpdated.bind(this));
         this._ibusManager.connect('set-content-type', this._ibusSetContentType.bind(this));
 
-        global.display.connect('modifiers-accelerator-activated', this._modifiersSwitcher.bind(this));
+        global.backend.connect('keymap-layout-group-changed', this._layoutGroupChanged.bind(this));
 
         this._sourcesPerWindow = false;
         this._focusWindowNotifyId = 0;
@@ -422,6 +422,21 @@ export class InputSourceManager extends Signals.EventEmitter {
             nextIndex += 1;
 
         is.activate(true);
+    }
+
+    _layoutGroupChanged(backend, groupIndex) {
+        if (this._keyboardManager.isLocaleLayoutIndex(groupIndex)) {
+            // To account for third `locale` layout, we need to
+            // trigger `_modifiersSwitcher` when switching to locale layout.
+            this._modifiersSwitcher();
+        }
+        // We need to convert `groupIndex` to `xkbId`, before we know which layout it is.
+        const xkbId = this._keyboardManager.convertGroupIndexToXkbId(groupIndex);
+        const is = Object.values(this._inputSources).find(v => v.xkbId === xkbId);
+        if (!is || this._currentSource?.id === is.id)
+            return;
+        this._currentInputSourceChanged(is);
+        this._keyboardManager.setCurrentLayout({groupId: is.xkbId, groupIndex});
     }
 
     _switchInputSource(display, window, event, binding) {

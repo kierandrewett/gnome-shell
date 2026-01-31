@@ -56,14 +56,15 @@ class KeyboardManager extends Signals.EventEmitter {
 
     _updateCurrentKeymap(info) {
         const options = this._buildOptionsString();
-        const [layouts, variants] = this._buildGroupStrings(info.group);
+        const [layouts, variants, localeLayoutIndex] = this._buildGroupStrings(info.group);
         const model = this._xkbModel;
 
         if (this._currentKeymap &&
             this._currentKeymap.layouts === layouts &&
             this._currentKeymap.variants === variants &&
             this._currentKeymap.options === options &&
-            this._currentKeymap.model === model)
+            this._currentKeymap.model === model &&
+            this._currentKeymap.localeLayoutIndex == localeLayoutIndex)
             return false;
 
         const displayNames = info.group.map(g => g.displayName);
@@ -75,6 +76,7 @@ class KeyboardManager extends Signals.EventEmitter {
             model,
             displayNames,
             shortNames,
+            localeLayoutIndex,
         };
         return true;
     }
@@ -164,12 +166,31 @@ class KeyboardManager extends Signals.EventEmitter {
                 group = [];
 
             const info = this._layoutInfos[id];
-            group[groupIndex] = info;
+            // Copy object, to avoid circular references.
+            group[groupIndex] = {...info};
             info.group = group;
             info.groupIndex = groupIndex;
 
             i += 1;
         }
+    }
+
+    setCurrentLayout({groupId, groupIndex}) {
+        const info = this._layoutInfos[groupId];
+        if (!info)
+            return;
+        info.groupIndex = groupIndex;
+        this._current = info;
+    }
+
+    convertGroupIndexToXkbId(groupIndex) {
+        const layout = this._currentKeymap?.layouts.split(',')[groupIndex];
+        const variant = this._currentKeymap?.variants.split(',')[groupIndex];
+        return [layout, variant].filter(Boolean).join('+');
+    }
+
+    isLocaleLayoutIndex(groupIndex) {
+        return this._currentKeymap?.localeLayoutIndex === groupIndex;
     }
 
     _getLocaleLayout() {
@@ -193,7 +214,7 @@ class KeyboardManager extends Signals.EventEmitter {
         const group = _group.concat(this._localeLayoutInfo);
         const layouts = group.map(g => g.layout).join(',');
         const variants = group.map(g => g.variant).join(',');
-        return [layouts, variants];
+        return [layouts, variants, group.length - 1];
     }
 
     setKeyboardOptions(options) {
