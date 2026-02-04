@@ -86,9 +86,8 @@ export class CtrlAltTabManager {
             const workspaceManager = global.workspace_manager;
 
             // In per-monitor mode, use primary monitor's active workspace
-            let activeWorkspace;
             const primaryMonitor = Main.layoutManager.primaryIndex;
-            activeWorkspace = workspaceManager.get_active_workspace_for_monitor(primaryMonitor);
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(primaryMonitor);
 
             const windows = display.get_tab_list(Meta.TabList.DOCKS,
                 activeWorkspace);

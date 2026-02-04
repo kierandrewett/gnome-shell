@@ -517,9 +517,8 @@ const CyclerPopup = GObject.registerClass({
         const workspaceManager = global.workspace_manager;
 
         // In per-monitor mode, check if window's workspace is active on its monitor
-        let activeWs;
         const windowMonitor = window.get_monitor();
-        activeWs = workspaceManager.get_active_workspace_for_monitor(windowMonitor);
+        const activeWs = workspaceManager.get_active_workspace_for_monitor(windowMonitor);
 
         if (window.minimized) {
             Main.wm.skipNextEffect(window.get_compositor_private());
@@ -562,10 +561,9 @@ class GroupCyclerPopup extends CyclerPopup {
 
         if (this._settings.get_boolean('current-workspace-only')) {
             const workspaceManager = global.workspace_manager;
-            let workspace;
             const focusWindow = global.display.focus_window;
             const monitorIndex = focusWindow ? focusWindow.get_monitor() : Main.layoutManager.primaryIndex;
-            workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+            const workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
             appWindows = appWindows.filter(
                 window => window.located_on_workspace(workspace));
         }
@@ -665,6 +663,8 @@ class WindowCyclerPopup extends CyclerPopup {
             const focusWindow = global.display.focus_window;
             const monitorIndex = focusWindow ? focusWindow.get_monitor() : Main.layoutManager.primaryIndex;
             workspace = workspaceManager.get_active_workspace_for_monitor(monitorIndex);
+        } else {
+            workspace = null; // for eslint to be happy for now
         }
 
         return getWindows(workspace);

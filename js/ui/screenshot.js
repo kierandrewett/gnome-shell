@@ -1028,8 +1028,7 @@ class UIWindowSelector extends St.Widget {
             const workspaceManager = global.workspace_manager;
 
             // In per-monitor mode, check active workspace for this specific monitor
-            let activeWorkspace;
-            activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
 
 
             if (window.is_override_redirect() ||

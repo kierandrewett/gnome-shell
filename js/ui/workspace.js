@@ -1115,9 +1115,9 @@ class Workspace extends St.Widget {
         // In per-monitor mode, check if workspace is active on this specific monitor
         const workspaceManager = global.workspace_manager;
         // if (workspaceManager.per_monitor_workspaces) {
-            const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(this.monitorIndex);
-            if (this.metaWorkspace === activeOnMonitor)
-                return true;
+        const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(this.monitorIndex);
+        if (this.metaWorkspace === activeOnMonitor)
+            return true;
         // } else if (this.metaWorkspace.active) {
             // return true;
         // }
@@ -1424,25 +1424,36 @@ class Workspace extends St.Widget {
 
     acceptDrop(source, actor, x, y, time) {
         const workspaceManager = global.workspace_manager;
-        const workspace = this.metaWorkspace
-            ? this.metaWorkspace
-            : workspaceManager.get_active_workspace();
+
+        // Get workspace, with fallback for per-monitor mode
+        let workspace = this.metaWorkspace;
+
+        // Validate workspace - check for orphaned references (index() returns -1)
+        if (workspace && workspace.index() < 0) {
+            console.warn('[Workspace] Workspace is orphaned (index=-1), falling back to active workspace');
+            workspace = null;
+        }
+
+        // Fallback: use monitor-aware active workspace query
+        if (!workspace)
+            workspace = workspaceManager.get_active_workspace_for_monitor(this.monitorIndex);
+
+        // Final fallback to global active (shouldn't happen, but safety)
+        if (!workspace) {
+            workspace = workspaceManager.get_active_workspace();
+            if (!workspace) {
+                console.error('[Workspace] No valid workspace for drop target');
+                return false;
+            }
+        }
 
         if (source.metaWindow) {
             const window = source.metaWindow;
             if (this._isMyWindow(window))
                 return false;
+            // Pass workspace object directly to avoid index confusion in per-monitor mode
             Main.moveWindowToMonitorAndWorkspace(window,
-                this.monitorIndex, workspace.index());
-            // // In per-monitor mode, use workspace object directly to avoid index confusion
-            // if (window.get_monitor() === this.monitorIndex) {
-            //     // Same monitor - just change workspace
-            //     window.change_workspace(workspace);
-            // } else {
-            //     // Different monitor - move and change workspace
-            //     Main.moveWindowToMonitorAndWorkspace(window,
-            //         this.monitorIndex, workspace.index(), false, workspace);
-            // }
+                this.monitorIndex, workspace.index(), false, workspace);
             return true;
         } else if (source.app && source.app.can_open_new_window()) {
             if (source.animateLaunchAtPos)

@@ -613,18 +613,18 @@ class WorkspacesView extends WorkspacesViewBase {
         // Get the active workspace index for this monitor
         let active;
         // if (this._perMonitorWorkspaces) {
-            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
-            if (activeWorkspace) {
-                active = activeWorkspace.index();
-                // Find this workspace in our local _workspaces array
-                // active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
-                // if (active === -1)
-                //     active = 0;
-            } else {
-                active = 0;
-            }
+        const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+        if (activeWorkspace)
+            active = activeWorkspace.index();
+        // Find this workspace in our local _workspaces array
+        // active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
+        // if (active === -1)
+        //     active = 0;
+        else
+            active = 0;
+
         // } else {
-            // active = workspaceManager.get_active_workspace_index();
+        // active = workspaceManager.get_active_workspace_index();
         // }
 
         if (allowSwitch && active !== current) {

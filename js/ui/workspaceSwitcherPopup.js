@@ -40,7 +40,6 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
 
     redisplay(activeWorkspaceIndex) {
         const workspaceManager = global.workspace_manager;
-        const isPerMonitorMode = this._isPerMonitorMode();
 
         this._list.destroy_all_children();
 
@@ -49,22 +48,22 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
 
         // In per-monitor mode, show only workspaces for this monitor
         // if (isPerMonitorMode && typeof workspaceManager.get_workspaces_for_monitor === 'function') {
-            try {
-                const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
-                if (workspacesForMonitor && workspacesForMonitor.length > 0) {
-                    workspacesToShow = workspacesForMonitor.map(ws => ws.index());
-                    numWorkspaces = workspacesToShow.length;
-                } else {
-                    // Fallback: show all workspaces
-                    for (let i = 0; i < numWorkspaces; i++)
-                        workspacesToShow.push(i);
-                }
-            } catch (e) {
-                // API not available or error, show all workspaces
-                logError(e, 'Error getting workspaces for monitor');
+        try {
+            const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+            if (workspacesForMonitor && workspacesForMonitor.length > 0) {
+                workspacesToShow = workspacesForMonitor.map(ws => ws.index());
+                numWorkspaces = workspacesToShow.length;
+            } else {
+                // Fallback: show all workspaces
                 for (let i = 0; i < numWorkspaces; i++)
                     workspacesToShow.push(i);
             }
+        } catch (e) {
+            // API not available or error, show all workspaces
+            logError(e, 'Error getting workspaces for monitor');
+            for (let i = 0; i < numWorkspaces; i++)
+                workspacesToShow.push(i);
+        }
         // } else {
         //     // Classic mode: show all workspaces
         //     for (let i = 0; i < numWorkspaces; i++)

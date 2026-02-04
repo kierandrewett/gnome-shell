@@ -959,17 +959,28 @@ export function activateWindow(window, time, workspaceNum) {
  * @param {number} monitorIndex - the requested monitor
  * @param {number} workspaceIndex - the requested workspace
  * @param {bool} _append - create workspace if it doesn't exist
- * @param {Meta.Workspace} workspace
+ * @param {Meta.Workspace} workspace - optional workspace object (preferred over index)
  */
 export function moveWindowToMonitorAndWorkspace(window, monitorIndex, workspaceIndex, _append = false, workspace = null) {
     // We need to move the window before changing the workspace, because
     // the move itself could cause a workspace change if the window enters
     // the primary monitor
-    printerr('[WorkspaceDisplay] Moving window to monitor', monitorIndex);
-    // Get workspace object if not provided
-    if (!workspace)
-        workspace = global.workspace_manager.get_workspace_by_index(workspaceIndex);
 
+    // Get workspace object if not provided
+    if (!workspace) {
+        if (workspaceIndex >= 0)
+            workspace = global.workspace_manager.get_workspace_by_index(workspaceIndex);
+
+        // Fallback: try monitor-specific active workspace
+        if (!workspace)
+            workspace = global.workspace_manager.get_active_workspace_for_monitor(monitorIndex);
+
+        // Final fallback
+        if (!workspace) {
+            console.error(`[moveWindowToMonitorAndWorkspace] No valid workspace for index ${workspaceIndex}`);
+            return;
+        }
+    }
 
     if (window.get_monitor() !== monitorIndex) {
         // Wait for the monitor change to take effect
