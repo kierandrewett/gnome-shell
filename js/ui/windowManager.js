@@ -1770,7 +1770,7 @@ export class WindowManager {
         if (app) {
             const appWindows = app.get_windows();
             const focusWindow = display.get_focus_window();
-            if (!appWindows.length || !appWindows.includes(focusWindow)) {
+            if (Main.overview.visible || !appWindows.length || !appWindows.includes(focusWindow)) {
                 Main.overview.hide();
                 app.activate();
             } else {
