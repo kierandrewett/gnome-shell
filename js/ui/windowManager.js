@@ -1765,7 +1765,7 @@ export class WindowManager {
     }
 
     _toggleApplication(display, window, event, binding) {
-        const [, , , target] = binding.get_name().split('-');
+        const [, , target] = binding.get_name().split('-');
         const app = this._getNthFavoriteApp(target - 1);
         if (app) {
             const appWindows = app.get_windows();
