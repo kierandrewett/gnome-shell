@@ -1767,20 +1767,15 @@ export class WindowManager {
     _toggleApplication(display, window, event, binding) {
         const [, , , target] = binding.get_name().split('-');
         const app = this._getNthFavoriteApp(target - 1);
-
-        if (!app)
-            return;
-
-        const appWindows = app.get_windows();
-        const focusWindow = display.get_focus_window();
-
-        if (Main.overview.visible || !appWindows.length || !appWindows.includes(focusWindow)) {
-            Main.overview.hide();
-            app.activate();
-        } else if (appWindows.length > 1) {
-            Main.activateWindow(appWindows.at(-1));
-        } else {
-            focusWindow.minimize();
+        if (app) {
+            const appWindows = app.get_windows();
+            const focusWindow = display.get_focus_window();
+            if (!appWindows.length || !appWindows.includes(focusWindow)) {
+                Main.overview.hide();
+                app.activate();
+            } else {
+                focusWindow.minimize();
+            }
         }
     }
 
