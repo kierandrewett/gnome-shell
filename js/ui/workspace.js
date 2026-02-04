@@ -1114,13 +1114,13 @@ class Workspace extends St.Widget {
 
         // In per-monitor mode, check if workspace is active on this specific monitor
         const workspaceManager = global.workspace_manager;
-        if (workspaceManager.per_monitor_workspaces) {
+        // if (workspaceManager.per_monitor_workspaces) {
             const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(this.monitorIndex);
             if (this.metaWorkspace === activeOnMonitor)
                 return true;
-        } else if (this.metaWorkspace.active) {
-            return true;
-        }
+        // } else if (this.metaWorkspace.active) {
+            // return true;
+        // }
 
         const overviewState = this._overviewAdjustment.value;
         return overviewState > OverviewControls.ControlsState.WINDOW_PICKER;

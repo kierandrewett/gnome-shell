@@ -48,7 +48,7 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
         let workspacesToShow = [];
 
         // In per-monitor mode, show only workspaces for this monitor
-        if (isPerMonitorMode && typeof workspaceManager.get_workspaces_for_monitor === 'function') {
+        // if (isPerMonitorMode && typeof workspaceManager.get_workspaces_for_monitor === 'function') {
             try {
                 const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
                 if (workspacesForMonitor && workspacesForMonitor.length > 0) {
@@ -65,11 +65,11 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
                 for (let i = 0; i < numWorkspaces; i++)
                     workspacesToShow.push(i);
             }
-        } else {
-            // Classic mode: show all workspaces
-            for (let i = 0; i < numWorkspaces; i++)
-                workspacesToShow.push(i);
-        }
+        // } else {
+        //     // Classic mode: show all workspaces
+        //     for (let i = 0; i < numWorkspaces; i++)
+        //         workspacesToShow.push(i);
+        // }
 
         for (let i = 0; i < numWorkspaces; i++) {
             const indicator = new St.Bin({

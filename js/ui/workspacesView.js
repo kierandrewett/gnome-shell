@@ -514,17 +514,11 @@ class WorkspacesView extends WorkspacesViewBase {
         let metaWorkspaces;
 
         // Get workspaces for this monitor or all workspaces in global mode
-        if (this._perMonitorWorkspaces) {
-            metaWorkspaces = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
-            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _updateWorkspaces - got ${metaWorkspaces ? metaWorkspaces.length : 0} workspaces from backend`);
-            if (!metaWorkspaces) {
-                console.warn(`WorkspacesView: No workspaces for monitor ${this._monitorIndex}`);
-                metaWorkspaces = [];
-            }
-        } else {
+        metaWorkspaces = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _updateWorkspaces - got ${metaWorkspaces ? metaWorkspaces.length : 0} workspaces from backend`);
+        if (!metaWorkspaces) {
+            console.warn(`WorkspacesView: No workspaces for monitor ${this._monitorIndex}`);
             metaWorkspaces = [];
-            for (let i = 0; i < workspaceManager.n_workspaces; i++)
-                metaWorkspaces.push(workspaceManager.get_workspace_by_index(i));
         }
 
         const newNumWorkspaces = metaWorkspaces.length;
@@ -567,21 +561,17 @@ class WorkspacesView extends WorkspacesViewBase {
         printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _activeWorkspaceChanged - from=${from}, to=${to}, direction=${_direction}`);
 
         // In per-monitor mode, only update if the workspace change affects our monitor
-        if (this._perMonitorWorkspaces) {
-            // 'to' is a global workspace index, convert to workspace object
-            const toWorkspace = workspaceManager.get_workspace_by_index(to);
-            const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+        const toWorkspace = workspaceManager.get_workspace_by_index(to);
+        const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
 
-            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: toWorkspace=${toWorkspace ? toWorkspace.index() : 'null'}, workspacesForMonitor.length=${workspacesForMonitor ? workspacesForMonitor.length : 0}`);
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: toWorkspace=${toWorkspace ? toWorkspace.index() : 'null'}, workspacesForMonitor.length=${workspacesForMonitor ? workspacesForMonitor.length : 0}`);
 
-            // Check if this workspace is on our monitor
-            if (!workspacesForMonitor.includes(toWorkspace)) {
-                printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${to} NOT on this monitor, returning early`);
-                return; // Workspace change was on a different monitor
-            }
-
-            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${to} IS on this monitor, proceeding to _scrollToActive`);
+        // Check if this workspace is on our monitor
+        if (!workspacesForMonitor.includes(toWorkspace)) {
+            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${to} NOT on this monitor, returning early`);
+            return; // Workspace change was on a different monitor
         }
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${to} IS on this monitor, proceeding to _scrollToActive`);
 
         this._scrollToActive();
         this._raiseActiveWorkspace();
@@ -622,19 +612,20 @@ class WorkspacesView extends WorkspacesViewBase {
 
         // Get the active workspace index for this monitor
         let active;
-        if (this._perMonitorWorkspaces) {
+        // if (this._perMonitorWorkspaces) {
             const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
             if (activeWorkspace) {
+                active = activeWorkspace.index();
                 // Find this workspace in our local _workspaces array
-                active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
-                if (active === -1)
-                    active = 0;
+                // active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
+                // if (active === -1)
+                //     active = 0;
             } else {
                 active = 0;
             }
-        } else {
-            active = workspaceManager.get_active_workspace_index();
-        }
+        // } else {
+            // active = workspaceManager.get_active_workspace_index();
+        // }
 
         if (allowSwitch && active !== current) {
             if (!this._workspaces[current]) {
