@@ -865,6 +865,60 @@ export class WindowManager {
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
             this._openNewApplicationWindow.bind(this));
 
+        this.addKeybinding('toggle-application-1',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-2',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-3',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-4',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-5',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-6',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-7',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-8',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
+        this.addKeybinding('toggle-application-9',
+            new Gio.Settings({schema_id: SHELL_KEYBINDINGS_SCHEMA}),
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            this._toggleApplication.bind(this));
+
         global.stage.connect('scroll-event', (stage, event) => {
             const allowedModes = Shell.ActionMode.NORMAL;
             if ((allowedModes & Main.actionMode) === 0)
@@ -1708,6 +1762,26 @@ export class WindowManager {
         const app = this._getNthFavoriteApp(target - 1);
         if (app)
             app.open_new_window(-1);
+    }
+
+    _toggleApplication(display, window, event, binding) {
+        const [, , , target] = binding.get_name().split('-');
+        const app = this._getNthFavoriteApp(target - 1);
+
+        if (!app)
+            return;
+
+        const appWindows = app.get_windows();
+        const focusWindow = display.get_focus_window();
+
+        if (Main.overview.visible || !appWindows.length || !appWindows.includes(focusWindow)) {
+            Main.overview.hide();
+            app.activate();
+        } else if (appWindows.length > 1) {
+            Main.activateWindow(appWindows.at(-1));
+        } else {
+            focusWindow.minimize();
+        }
     }
 
     _toggleCalendar() {
