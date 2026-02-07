@@ -96,8 +96,27 @@ class KeyboardManager extends Signals.EventEmitter {
         this.emit('keymap-changed');
     }
 
-    _onKeymapLayoutGroupChanged() {
-        this.emit('keymap-changed');
+    _onKeymapLayoutGroupChanged(backend, groupIndex) {
+        console.log(`KeyboardManager->_onKeymapLayoutGroupChanged(${groupIndex})`)
+        // We need to convert `groupIndex` to `xkbId`, before we know which layout it is.
+        const xkbId = this._convertGroupIndexToXkbId(groupIndex);
+        const isLocaleLayoutIndex = this._currentKeymap?.localeLayoutIndex === groupIndex;
+        this._setCurrentLayout({groupId: xkbId, groupIndex});
+        this.emit('keymap-changed', {xkbId, groupIndex, isLocaleLayoutIndex});
+    }
+
+    _setCurrentLayout({groupId, groupIndex}) {
+        const info = this._layoutInfos[groupId];
+        if (!info)
+            return;
+        info.groupIndex = groupIndex;
+        this._current = info;
+    }
+
+    _convertGroupIndexToXkbId(groupIndex) {
+        const layout = this._currentKeymap?.layouts.split(',')[groupIndex];
+        const variant = this._currentKeymap?.variants.split(',')[groupIndex];
+        return [layout, variant].filter(Boolean).join('+');
     }
 
     async _doApply(id) {
@@ -173,24 +192,6 @@ class KeyboardManager extends Signals.EventEmitter {
 
             i += 1;
         }
-    }
-
-    setCurrentLayout({groupId, groupIndex}) {
-        const info = this._layoutInfos[groupId];
-        if (!info)
-            return;
-        info.groupIndex = groupIndex;
-        this._current = info;
-    }
-
-    convertGroupIndexToXkbId(groupIndex) {
-        const layout = this._currentKeymap?.layouts.split(',')[groupIndex];
-        const variant = this._currentKeymap?.variants.split(',')[groupIndex];
-        return [layout, variant].filter(Boolean).join('+');
-    }
-
-    isLocaleLayoutIndex(groupIndex) {
-        return this._currentKeymap?.localeLayoutIndex === groupIndex;
     }
 
     _getLocaleLayout() {

@@ -378,8 +378,6 @@ export class InputSourceManager extends Signals.EventEmitter {
         this._ibusManager.connect('property-updated', this._ibusPropertyUpdated.bind(this));
         this._ibusManager.connect('set-content-type', this._ibusSetContentType.bind(this));
 
-        global.backend.connect('keymap-layout-group-changed', this._layoutGroupChanged.bind(this));
-
         this._sourcesPerWindow = false;
         this._focusWindowNotifyId = 0;
         this._settings.connect('per-window-changed', this._sourcesPerWindowChanged.bind(this));
@@ -424,21 +422,6 @@ export class InputSourceManager extends Signals.EventEmitter {
         is.activate(true);
     }
 
-    _layoutGroupChanged(backend, groupIndex) {
-        if (this._keyboardManager.isLocaleLayoutIndex(groupIndex)) {
-            // To account for third `locale` layout, we need to
-            // trigger `_modifiersSwitcher` when switching to locale layout.
-            this._modifiersSwitcher();
-        }
-        // We need to convert `groupIndex` to `xkbId`, before we know which layout it is.
-        const xkbId = this._keyboardManager.convertGroupIndexToXkbId(groupIndex);
-        const is = Object.values(this._inputSources).find(v => v.xkbId === xkbId);
-        if (!is || this._currentSource?.id === is.id)
-            return;
-        this._currentInputSourceChanged(is);
-        this._keyboardManager.setCurrentLayout({groupId: is.xkbId, groupIndex});
-    }
-
     _switchInputSource(display, window, event, binding) {
         if (this._keyboardManager.isLocked())
             return;
@@ -476,7 +459,26 @@ export class InputSourceManager extends Signals.EventEmitter {
         this._keyboardManager.reapply();
     }
 
-    _keymapChanged() {
+    _keymapChanged(backend, {groupIndex,xkbId,isLocaleLayoutIndex}={}) {
+
+        console.log(" -- InputSourceManager -> _keymapChanged", {groupIndex,xkbId,isLocaleLayoutIndex});
+
+        if (isLocaleLayoutIndex) {
+            // To account for third `locale` layout, we need to trigger
+            // `_modifiersSwitcher` and ignore the rest.
+            // FIXME: When having 4 layouts, this seems to break switching layouts with Crtl+Shift or Shift+Alt after switching to 4 layout.
+            this._modifiersSwitcher();
+            return;
+        }
+
+        if (groupIndex !== undefined) {
+            const is = Object.values(this._inputSources).find(v => v.xkbId === xkbId);
+            if (!is || this._currentSource?.id === is.id) {
+                return;
+            }
+            this._currentInputSourceChanged(is);
+        }
+
         this.emit('keymap-changed');
     }
 
@@ -1025,7 +1027,7 @@ class InputSourceIndicator extends PanelMenu.Button {
         const index = this._calculateSourceIndicatorIndex(source);
         if (!source.locked)
             this._menuItems[index]?.setOrnament(PopupMenu.Ornament.NO_DOT);
-        this._indicatorLabels[index].hide();
+        this._indicatorLabels[index]?.hide();
     }
 
     _currentSourceChanged(manager, oldSource) {
