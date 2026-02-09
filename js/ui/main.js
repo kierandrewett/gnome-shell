@@ -99,7 +99,6 @@ export let timeLimitsDispatcher = null;
 export let brightnessManager = null;
 export let brightnessDBus = null;
 
-let _startDate;
 let _defaultCssStylesheet = null;
 let _cssStylesheet = null;
 let _themeResource = null;
@@ -316,8 +315,6 @@ async function _initializeUI() {
         global.context.notify_ready();
     });
 
-    _startDate = new Date();
-
     ExtensionDownloader.init();
     extensionManager = new ExtensionSystem.ExtensionManager();
     extensionManager.init();
@@ -350,7 +347,7 @@ async function _initializeUI() {
         if (sessionMode.currentMode !== 'gdm' &&
             sessionMode.currentMode !== 'initial-setup') {
             GLib.log_structured(LOG_DOMAIN, GLib.LogLevelFlags.LEVEL_MESSAGE, {
-                'MESSAGE': `GNOME Shell started at ${_startDate}`,
+                'MESSAGE': `GNOME Shell started at ${new Date()}`,
                 'MESSAGE_ID': GNOMESHELL_STARTED_MESSAGE_ID,
             });
         }
