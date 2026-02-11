@@ -827,6 +827,46 @@ st_entry_get_paint_volume (ClutterActor       *actor,
 }
 
 static void
+st_entry_show (ClutterActor *actor)
+{
+  StEntryPrivate *priv = ST_ENTRY_PRIV (actor);
+
+  if (priv->entry)
+    clutter_actor_show (priv->entry);
+
+  if (priv->hint_actor)
+    clutter_actor_show (priv->hint_actor);
+
+  if (priv->primary_icon)
+    clutter_actor_show (priv->primary_icon);
+
+  if (priv->secondary_icon)
+    clutter_actor_show (priv->secondary_icon);
+
+  CLUTTER_ACTOR_CLASS (st_entry_parent_class)->show (actor);
+}
+
+static void
+st_entry_hide (ClutterActor *actor)
+{
+  StEntryPrivate *priv = ST_ENTRY_PRIV (actor);
+
+  if (priv->entry)
+    clutter_actor_hide (priv->entry);
+
+  if (priv->hint_actor)
+    clutter_actor_hide (priv->hint_actor);
+
+  if (priv->primary_icon)
+    clutter_actor_hide (priv->primary_icon);
+
+  if (priv->secondary_icon)
+    clutter_actor_hide (priv->secondary_icon);
+
+  CLUTTER_ACTOR_CLASS (st_entry_parent_class)->hide (actor);
+}
+
+static void
 st_entry_class_init (StEntryClass *klass)
 {
   GObjectClass *gobject_class = G_OBJECT_CLASS (klass);
@@ -843,6 +883,8 @@ st_entry_class_init (StEntryClass *klass)
   actor_class->allocate = st_entry_allocate;
   actor_class->paint_node = st_entry_paint_node;
   actor_class->get_paint_volume = st_entry_get_paint_volume;
+  actor_class->show = st_entry_show;
+  actor_class->hide = st_entry_hide;
 
   actor_class->key_press_event = st_entry_key_press_event;
   actor_class->key_focus_in = st_entry_key_focus_in;
