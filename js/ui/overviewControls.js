@@ -664,9 +664,7 @@ class ControlsManager extends St.Widget {
 
     _toggleAppsPage() {
         if (Main.actionMode === Shell.ActionMode.POPUP) {
-            const menu = Main.panel.menuManager.activeMenu;
-            if (menu)
-                menu.close();
+            Main.panel.menuManager.activeMenu?.close();
             return;
         }
 
