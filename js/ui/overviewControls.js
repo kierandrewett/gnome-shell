@@ -422,9 +422,7 @@ class ControlsManager extends St.Widget {
                 return;
 
             if (Main.actionMode === Shell.ActionMode.POPUP) {
-                const menu = Main.panel.menuManager.activeMenu;
-                if (menu)
-                    menu.close();
+                Main.panel.menuManager.activeMenu?.close();
                 return;
             }
 
