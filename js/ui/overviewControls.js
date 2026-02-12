@@ -421,6 +421,13 @@ class ControlsManager extends St.Widget {
             if (this._a11ySettings.get_boolean('stickykeys-enable'))
                 return;
 
+            if (Main.actionMode === Shell.ActionMode.POPUP) {
+                const menu = Main.panel.menuManager.activeMenu;
+                if (menu)
+                    menu.close();
+                return;
+            }
+
             const {initialState, finalState, transitioning} =
                 this._stateAdjustment.getStateTransitionParams();
 
@@ -477,7 +484,7 @@ class ControlsManager extends St.Widget {
             'toggle-application-view',
             new Gio.Settings({schema_id: WindowManager.SHELL_KEYBINDINGS_SCHEMA}),
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
             this._toggleAppsPage.bind(this));
 
         Main.wm.addKeybinding('shift-overview-up',
@@ -658,6 +665,13 @@ class ControlsManager extends St.Widget {
     }
 
     _toggleAppsPage() {
+        if (Main.actionMode === Shell.ActionMode.POPUP) {
+            const menu = Main.panel.menuManager.activeMenu;
+            if (menu)
+                menu.close();
+            return;
+        }
+
         if (Main.overview.visible) {
             const checked = this.dash.showAppsButton.checked;
             this.dash.showAppsButton.checked = !checked;
