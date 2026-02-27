@@ -2837,9 +2837,23 @@ export const AppFolderDialog = GObject.registerClass({
 
     acceptDrop(source) {
         const appId = source.id;
+        const currentPage = this._appDisplay._grid.currentPage;
 
         this.popdown(() => {
             this._view.removeApp(source);
+
+            // After removing the app from the folder, _redisplay() places
+            // it at an arbitrary position. Move it to the page that was
+            // current when the drop happened, so it ends up where the
+            // user expects.
+            const item = this._appDisplay._items.get(appId);
+            if (item) {
+                const [page] = this._appDisplay._grid.getItemPosition(item);
+                if (page !== -1 && page !== currentPage)
+                    this._appDisplay._moveItem(item, currentPage, -1);
+            }
+
+            this._appDisplay._savePages();
             this._appDisplay.selectApp(appId);
         });
 
