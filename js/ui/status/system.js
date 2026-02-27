@@ -218,8 +218,16 @@ class ShutdownItem extends QuickSettingsItem {
             this._systemActions.forceUpdate();
         });
 
-        this.connect('clicked', () => this.menu.open());
-        this.connect('popup-menu', () => this.menu.open());
+        this.connect('clicked', () => {
+            this.menu.open();
+            if (this.menu.isOpen)
+                this.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+        });
+        this.connect('popup-menu', () => {
+            this.menu.open();
+            if (this.menu.isOpen)
+                this.menu.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+        });
     }
 
     _addSystemAction(label, propName, callback) {
