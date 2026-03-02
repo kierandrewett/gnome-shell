@@ -69,6 +69,36 @@ const FingerprintReaderType = {
 };
 
 /**
+ * @param {string} message
+ */
+export function formatLoginMessage(message) {
+    if (typeof message !== 'string' || message.length < 40 || message.includes('\n'))
+        return message;
+
+    const mid = Math.floor(message.length / 2);
+    let bestBreak = -1;
+    let bestScore = -1;
+
+    for (let i = 0; i < message.length; i++) {
+        if (message[i] === ' ') {
+            const distanceScore = 1 - (Math.abs(i - mid) / mid);
+            const hasPunctuation = i > 0 && /[,.;:!?]/.test(message[i - 1]);
+            const score = distanceScore + (hasPunctuation ? 0.5 : 0);
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestBreak = i;
+            }
+        }
+    }
+
+    if (bestBreak !== -1)
+        return `${message.slice(0, bestBreak)}\n${message.slice(bestBreak + 1)}`;
+
+    return message;
+}
+
+/**
  * @param {Clutter.Actor} actor
  */
 export function cloneAndFadeOutActor(actor) {
@@ -286,7 +316,7 @@ export class ShellUserVerifier extends Signals.EventEmitter {
         const message = this.currentMessage;
 
         delete this._currentMessageExtraInterval;
-        this.emit('show-message', message.serviceName, message.text, message.type);
+        this.emit('show-message', message.serviceName, formatLoginMessage(message.text), message.type);
 
         this._messageQueueTimeoutId = GLib.timeout_add_once(GLib.PRIORITY_DEFAULT,
             message.interval + (this._currentMessageExtraInterval | 0), () => {
