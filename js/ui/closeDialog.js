@@ -6,6 +6,8 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Dialog from './dialog.js';
+import * as Main from './main.js';
+import * as MessageTray from './messageTray.js';
 
 const FROZEN_WINDOW_BRIGHTNESS = -0.3;
 const DIALOG_TRANSITION_TIME = 150;
@@ -22,6 +24,7 @@ export const CloseDialog = GObject.registerClass({
         this._window = window;
         this._dialog = null;
         this._timeoutId = 0;
+        this._notificationSource = null;
     }
 
     get window() {
@@ -137,9 +140,57 @@ export const CloseDialog = GObject.registerClass({
             mode: Clutter.AnimationMode.EASE_OUT_BACK,
             duration: DIALOG_TRANSITION_TIME,
         });
+
+        if (!this._window.has_focus() && !this._notificationSource) {
+            const tracker = Shell.WindowTracker.get_default();
+            const app = tracker.get_window_app(this._window);
+
+            this._notificationSource = new MessageTray.Source({
+                title: app.get_name(),
+                icon: app.get_icon(),
+                policy: MessageTray.NotificationPolicy.newForApp(app),
+            });
+
+            Main.messageTray.add(this._notificationSource);
+
+            const title = _('“%s” is not responding').format(this._window.get_title());
+            const body = _('You may choose to wait a short while for it to ' +
+                           'continue or force the app to quit entirely');
+
+            const notification = new MessageTray.Notification({
+                source: this._notificationSource,
+                title,
+                body,
+                forFeedback: true,
+            });
+
+            notification.addAction(_('Force Quit'), this._onClose.bind(this));
+            notification.addAction(_('Wait'), this._onWait.bind(this));
+
+            notification.connect('activated', () => {
+                Main.activateWindow(this._window);
+            });
+
+            this._notificationSource.addNotification(notification);
+
+            this._window.connectObject(
+                'focus', () => {
+                    if (this._notificationSource) {
+                        this._notificationSource.destroy();
+                        this._notificationSource = null;
+                    }
+                },
+                this._notificationSource
+            );
+        }
     }
 
     vfunc_hide() {
+        if (this._notificationSource) {
+            this._notificationSource.destroy();
+            this._notificationSource = null;
+        }
+
         if (this._dialog == null)
             return;
 
