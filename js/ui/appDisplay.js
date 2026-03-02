@@ -1674,7 +1674,9 @@ class AppDisplay extends BaseAppView {
     }
 
     acceptDrop(source) {
-        if (!super.acceptDrop(source))
+        const dragSource = this._placeholder ? this._placeholder : source;
+
+        if (!super.acceptDrop(dragSource))
             return false;
 
         this._savePages();
@@ -2201,7 +2203,9 @@ class FolderView extends BaseAppView {
     }
 
     acceptDrop(source) {
-        if (!super.acceptDrop(source))
+        const dragSource = this._placeholder ? this._placeholder : source;
+
+        if (!super.acceptDrop(dragSource))
             return false;
 
         const folderApps = this._orderedItems.map(item => item.id);
