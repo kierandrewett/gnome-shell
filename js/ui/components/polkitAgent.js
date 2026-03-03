@@ -41,7 +41,7 @@ const AuthenticationDialog = GObject.registerClass({
 
         this.connect('closed', this._onDialogClosed.bind(this));
 
-        const title = _('Authentication Required');
+        const title = _('Administrative Access Required');
 
         const headerContent = new Dialog.MessageDialogContent({title, description});
         this.contentLayout.add_child(headerContent);
