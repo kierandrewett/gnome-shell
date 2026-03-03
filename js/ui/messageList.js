@@ -815,18 +815,26 @@ class MediaMessage extends Message {
     }
 
     _update() {
-        let icon;
         if (this._player.trackCoverUrl) {
-            const file = Gio.File.new_for_uri(this._player.trackCoverUrl);
-            icon = new Gio.FileIcon({file});
+            // Render as a CSS background image so border-radius applies.
+            this._icon.gicon = null;
+            this._icon.style = `
+                min-width: 48px;
+                min-height: 48px;
+                background-image: url("${this._player.trackCoverUrl}");
+                background-size: cover;
+                background-position: center;
+                background-repeat: no-repeat;
+            `;
+            this._icon.visible = true;
         } else {
-            icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
+            this._icon.style = null;
+            this.icon = new Gio.ThemedIcon({name: 'audio-x-generic-symbolic'});
         }
 
         this.set({
             title: this._player.trackTitle,
             body: this._player.trackArtists.join(', '),
-            icon,
         });
 
         const isPlaying = this._player.status === 'Playing';
