@@ -624,6 +624,13 @@ class SecondaryMonitorDisplay extends St.Widget {
         this._workspacesOnPrimaryChanged();
     }
 
+    _mapOverviewState(state) {
+        if (this._settings.get_boolean('workspaces-only-on-primary'))
+            return Math.min(state, OverviewControls.ControlsState.WINDOW_PICKER);
+
+        return state;
+    }
+
     _getThumbnailParamsForState(state) {
         const {ControlsState} = OverviewControls;
 
@@ -712,12 +719,15 @@ class SecondaryMonitorDisplay extends St.Widget {
         const workspaceParams = [contentBox, padding, thumbnailsHeight, spacing];
         if (!transitioning) {
             workspacesBox =
-                this._getWorkspacesBoxForState(currentState, ...workspaceParams);
+                this._getWorkspacesBoxForState(
+                    this._mapOverviewState(currentState), ...workspaceParams);
         } else {
             const initialBox =
-                this._getWorkspacesBoxForState(initialState, ...workspaceParams);
+                this._getWorkspacesBoxForState(
+                    this._mapOverviewState(initialState), ...workspaceParams);
             const finalBox =
-                this._getWorkspacesBoxForState(finalState, ...workspaceParams);
+                this._getWorkspacesBoxForState(
+                    this._mapOverviewState(finalState), ...workspaceParams);
             workspacesBox = initialBox.interpolate(finalBox, progress);
         }
         this._workspacesView.allocate(workspacesBox);
@@ -777,8 +787,10 @@ class SecondaryMonitorDisplay extends St.Widget {
         const {initialState, finalState, progress} =
             this._overviewAdjustment.getStateTransitionParams();
 
-        const initialParams = this._getThumbnailParamsForState(initialState);
-        const finalParams = this._getThumbnailParamsForState(finalState);
+        const initialParams =
+            this._getThumbnailParamsForState(this._mapOverviewState(initialState));
+        const finalParams =
+            this._getThumbnailParamsForState(this._mapOverviewState(finalState));
 
         const opacity =
             Util.lerp(initialParams.opacity, finalParams.opacity, progress);
