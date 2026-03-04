@@ -2225,6 +2225,47 @@ export const ScreenshotUI = GObject.registerClass({
 });
 
 /**
+ * Returns the directory where screenshots should be saved.
+ *
+ * @returns {Gio.File} The directory file.
+ */
+function _getScreenshotDir() {
+    const screenshotSettings = new Gio.Settings({schema_id: 'org.gnome.shell.screenshot'});
+    const customDir = screenshotSettings.get_string('save-directory');
+
+    const defaultDir = Gio.File.new_for_path(GLib.build_filenamev([
+        GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) || GLib.get_home_dir(),
+        // Translators: name of the folder under ~/Pictures for screenshots.
+        _('Screenshots'),
+    ]));
+
+    let dir = defaultDir;
+
+    if (customDir.length > 0) {
+        const expandedPath = customDir.startsWith('~/')
+            ? GLib.build_filenamev([GLib.get_home_dir(), customDir.slice(2)])
+            : customDir;
+
+        dir = Gio.File.new_for_path(expandedPath);
+    }
+
+    try {
+        dir.make_directory_with_parents(null);
+    } catch (e) {
+        if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS)) {
+            if (dir !== defaultDir) {
+                dir = defaultDir;
+                dir.make_directory_with_parents(null);
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    return dir;
+}
+
+/**
  * Stores a PNG-encoded screenshot into the clipboard and a file, and shows a
  * notification.
  *
@@ -2290,18 +2331,7 @@ function _storeScreenshot(bytes, pixbuf) {
         lockdownSettings.get_boolean('disable-save-to-disk');
 
     if (!disableSaveToDisk) {
-        const dir = Gio.File.new_for_path(GLib.build_filenamev([
-            GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) || GLib.get_home_dir(),
-            // Translators: name of the folder under ~/Pictures for screenshots.
-            _('Screenshots'),
-        ]));
-
-        try {
-            dir.make_directory_with_parents(null);
-        } catch (e) {
-            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
-                throw e;
-        }
+        const dir = _getScreenshotDir();
 
         const timestamp = time.format('%Y-%m-%d %H-%M-%S');
         // Translators: this is the name of the file that the screenshot is
@@ -2515,10 +2545,7 @@ export class ScreenshotService {
     *_resolveRelativeFilename(filename) {
         filename = filename.replace(/\.png$/, '');
 
-        const path = [
-            GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES),
-            GLib.get_home_dir(),
-        ].find(p => p && GLib.file_test(p, GLib.FileTest.EXISTS));
+        const path = _getScreenshotDir().get_path();
 
         if (!path)
             return null;

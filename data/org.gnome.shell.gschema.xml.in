@@ -136,6 +136,7 @@
     <child name="window-switcher" schema="org.gnome.shell.window-switcher"/>
     <child name="world-clocks" schema="org.gnome.shell.world-clocks"/>
     <child name="weather" schema="org.gnome.shell.weather"/>
+    <child name="screenshot" schema="org.gnome.shell.screenshot"/>
   </schema>
 
   <schema id="org.gnome.shell.keybindings" path="/org/gnome/shell/keybindings/"
@@ -371,6 +372,18 @@
         The location for which to show a forecast
       </description>
       <default>[]</default>
+    </key>
+  </schema>
+
+  <schema id="org.gnome.shell.screenshot" path="/org/gnome/shell/screenshot/"
+          gettext-domain="@GETTEXT_PACKAGE@">
+    <key name="save-directory" type="s">
+      <default>''</default>
+      <summary>Directory for saving screenshots</summary>
+      <description>
+        Custom path for saving screenshots. 
+        If empty, the default folder is used
+      </description>
     </key>
   </schema>
 </schemalist>
