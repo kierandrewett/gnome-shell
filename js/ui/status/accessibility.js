@@ -29,6 +29,8 @@ const KEY_TEXT_SCALING_FACTOR       = 'text-scaling-factor';
 const A11Y_INTERFACE_SCHEMA         = 'org.gnome.desktop.a11y.interface';
 const KEY_HIGH_CONTRAST             = 'high-contrast';
 
+const MONO_AUDIO                    = 'mono-audio';
+
 export const ATIndicator = GObject.registerClass(
 class ATIndicator extends PanelMenu.Button {
     _init() {
@@ -79,6 +81,10 @@ class ATIndicator extends PanelMenu.Button {
         const mouseKeys = this._buildItem(_('Mouse Keys'),
             A11Y_KEYBOARD_SCHEMA, KEY_MOUSE_KEYS_ENABLED);
         this.menu.addMenuItem(mouseKeys);
+
+	const monoAudio = this._buildItem(_('Mono Audio'),
+            A11Y_SCHEMA, MONO_AUDIO);
+        this.menu.addMenuItem(monoAudio);
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addSettingsAction(_('Accessibility Settings'),
