@@ -9,6 +9,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as DND from './dnd.js';
+import * as Main from './main.js';
 import * as OverviewControls from './overviewControls.js';
 
 const WINDOW_DND_SIZE = 256;
@@ -21,7 +22,6 @@ const WINDOW_ACTIVE_SIZE_INC = 5; // in each direction
 
 const DRAGGING_WINDOW_OPACITY = 100;
 
-const ICON_SIZE = 64;
 const ICON_OVERLAP = 0.7;
 
 const ICON_TITLE_SPACING = 6;
@@ -132,7 +132,8 @@ export const WindowPreview = GObject.registerClass({
 
         const tracker = Shell.WindowTracker.get_default();
         const app = tracker.get_window_app(this.metaWindow);
-        this._icon = app.create_icon_texture(ICON_SIZE);
+        const iconSize = Main.defaultIconSize;
+        this._icon = app.create_icon_texture(iconSize);
         this._icon.add_style_class_name('window-icon');
         this._icon.add_style_class_name('icon-dropshadow');
         this._icon.set({
@@ -167,7 +168,7 @@ export const WindowPreview = GObject.registerClass({
             source: windowContainer,
             coordinate: Clutter.BindCoordinate.X,
         }));
-        const iconBottomOverlap = ICON_SIZE * (1 - ICON_OVERLAP);
+        const iconBottomOverlap = iconSize * (1 - ICON_OVERLAP);
         this._title.add_constraint(new Clutter.BindConstraint({
             source: windowContainer,
             coordinate: Clutter.BindCoordinate.Y,

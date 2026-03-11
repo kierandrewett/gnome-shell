@@ -17,10 +17,6 @@ const THUMBNAIL_POPUP_TIME = 500; // milliseconds
 const THUMBNAIL_FADE_TIME = 100; // milliseconds
 
 const WINDOW_PREVIEW_SIZE = 128;
-const APP_ICON_SIZE = 96;
-const APP_ICON_SIZE_SMALL = 48;
-
-const baseIconSizes = [96, 64, 48, 32, 22];
 
 /** @enum {number} */
 const AppIconMode = {
@@ -758,12 +754,12 @@ class AppSwitcher extends SwitcherPopup.SwitcherList {
         const availWidth = primary.width - parentPadding - this.get_theme_node().get_horizontal_padding();
 
         const scaleFactor = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const iconSizes = baseIconSizes.map(s => s * scaleFactor);
-        let iconSize = baseIconSizes[0];
+        const iconSizes = Main.iconSizes.map(s => s * scaleFactor);
+        let iconSize = Main.defaultIconSize;
 
         if (this._items.length > 1) {
-            for (let i =  0; i < baseIconSizes.length; i++) {
-                iconSize = baseIconSizes[i];
+            for (let i = Main.defaultIconSizeIndex; i < Main.iconSizes.length; i++) {
+                iconSize = Main.iconSizes[i];
                 const height = iconSizes[i] + iconSpacing;
                 const w = height * this._items.length + totalSpacing;
                 if (w <= availWidth)
@@ -1035,12 +1031,12 @@ class WindowIcon extends St.BoxLayout {
 
             if (this.app) {
                 this._icon.add_child(
-                    this._createAppIcon(this.app, APP_ICON_SIZE_SMALL));
+                    this._createAppIcon(this.app, Main.smallIconSize));
             }
             break;
 
         case AppIconMode.APP_ICON_ONLY:
-            size = APP_ICON_SIZE;
+            size = Main.defaultIconSize;
             this._icon.add_child(this._createAppIcon(this.app, size));
         }
 

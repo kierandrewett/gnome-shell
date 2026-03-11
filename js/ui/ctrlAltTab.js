@@ -8,8 +8,6 @@ import * as Main from './main.js';
 import * as SwitcherPopup from './switcherPopup.js';
 import * as Params from '../misc/params.js';
 
-const POPUP_APPICON_SIZE = 96;
-
 export const SortGroup = {
     TOP:    0,
     MIDDLE: 1,
@@ -95,7 +93,7 @@ export class CtrlAltTabManager {
                     iconName = 'shell-focus-desktop-symbolic';
                 } else {
                     const app = windowTracker.get_window_app(windows[i]);
-                    icon = app.create_icon_texture(POPUP_APPICON_SIZE);
+                    icon = app.create_icon_texture(Main.defaultIconSize);
                 }
 
                 items.push({
@@ -179,7 +177,7 @@ class CtrlAltTabSwitcher extends SwitcherPopup.SwitcherList {
         if (!icon) {
             icon = new St.Icon({
                 icon_name: item.iconName,
-                icon_size: POPUP_APPICON_SIZE,
+                icon_size: Main.defaultIconSize,
             });
         }
         box.add_child(icon);

@@ -6,9 +6,8 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import * as Main from './main.js';
 import * as Params from '../misc/params.js';
-
-const AVATAR_ICON_SIZE = 64;
 
 // Adapted from gdm/gui/user-switch-applet/applet.c
 //
@@ -22,7 +21,7 @@ class Avatar extends St.Bin {
         params = Params.parse(params, {
             styleClass: 'user-icon',
             reactive: false,
-            iconSize: AVATAR_ICON_SIZE,
+            iconSize: Main.defaultIconSize,
         });
 
         super._init({

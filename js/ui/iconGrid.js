@@ -8,19 +8,7 @@ import St from 'gi://St';
 import * as Params from '../misc/params.js';
 import * as Main from './main.js';
 
-const ICON_SIZE = 96;
-
 const PAGE_SWITCH_TIME = 300;
-
-/** @enum {number} */
-const IconSize = {
-    LARGE: 96,
-    MEDIUM: 64,
-    MEDIUM_SMALL: 48,
-    SMALL: 32,
-    SMALLER: 24,
-    TINY: 16,
-};
 
 const APPICON_ANIMATION_OUT_SCALE = 3;
 const APPICON_ANIMATION_OUT_TIME = 250;
@@ -80,7 +68,7 @@ class BaseIcon extends Shell.SquareBin {
         });
         this.set_child(this._box);
 
-        this.iconSize = ICON_SIZE;
+        this.iconSize = Main.defaultIconSize;
         this._iconBin = new St.Bin({x_align: Clutter.ActorAlign.CENTER});
 
         this._box.add_child(this._iconBin);
@@ -144,7 +132,7 @@ class BaseIcon extends Shell.SquareBin {
                 St.ThemeContext.get_for_stage(global.stage);
 
             const [found, len] = node.lookup_length('icon-size', false);
-            size = found ? len / scaleFactor : ICON_SIZE;
+            size = found ? len / scaleFactor : Main.defaultIconSize;
         }
 
         if (this.iconSize === size && this._iconBin.child)
@@ -319,7 +307,7 @@ export const IconGridLayout = GObject.registerClass({
 
         this._iconSize = this.fixedIconSize !== -1
             ? this.fixedIconSize
-            : IconSize.LARGE;
+            : Main.defaultIconSize;
 
         this._pageSizeChanged = false;
         this._pageHeight = 0;
@@ -367,8 +355,9 @@ export const IconGridLayout = GObject.registerClass({
         if (this.fixedIconSize !== -1)
             return this.fixedIconSize;
 
-        const iconSizes = Object.values(IconSize).sort((a, b) => b - a);
-        for (const size of iconSizes) {
+        for (let i = Main.defaultIconSizeIndex; i < Main.iconSizes.length; i++) {
+            const size = Main.iconSizes[i];
+
             let usedWidth, usedHeight;
 
             if (firstItem) {
@@ -396,7 +385,7 @@ export const IconGridLayout = GObject.registerClass({
                 return size;
         }
 
-        return IconSize.TINY;
+        return Main.smallestIconSize;
     }
 
     _getChildrenMaxSize() {
@@ -705,7 +694,7 @@ export const IconGridLayout = GObject.registerClass({
 
         switch (this._orientation) {
         case Clutter.Orientation.VERTICAL:
-            minWidth = IconSize.TINY;
+            minWidth = Main.smallestIconSize;
             natWidth = this._pageWidth;
             break;
 
@@ -729,7 +718,7 @@ export const IconGridLayout = GObject.registerClass({
             break;
 
         case Clutter.Orientation.HORIZONTAL:
-            minHeight = IconSize.TINY;
+            minHeight = Main.smallestIconSize;
             natHeight = this._pageHeight;
             break;
         }

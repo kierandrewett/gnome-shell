@@ -1,6 +1,5 @@
 /* App Grid */
 
-$app_icon_size: 96px;
 $app_folder_size: 720px;
 
 // app icons
@@ -140,7 +139,6 @@ $page_indicator_size: 10px;
   background-color: transparentize($system_fg_color,.9);
   color: $system_fg_color;
   border-radius: $forced_circular_radius;
-  icon-size: $app_icon_size * 0.5;
   @if $contrast == 'high' {
     box-shadow: inset 0 0 0 2px $hc_inset_color;
   }

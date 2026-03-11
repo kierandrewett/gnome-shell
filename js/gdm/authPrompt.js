@@ -11,6 +11,7 @@ import * as Animation from '../ui/animation.js';
 import * as AuthList from './authList.js';
 import * as Batch from './batch.js';
 import * as GdmUtil from './util.js';
+import * as Main from '../ui/main.js';
 import * as Params from '../misc/params.js';
 import * as ShellEntry from '../ui/shellEntry.js';
 import * as UserWidget from '../ui/userWidget.js';
@@ -21,7 +22,6 @@ import {loadInterfaceXML} from '../misc/fileUtils.js';
 const TimerChildIface = loadInterfaceXML('org.freedesktop.MalcontentTimer1.Child');
 const TimerChildProxy = Gio.DBusProxy.makeProxyWrapper(TimerChildIface);
 
-const DEFAULT_BUTTON_WELL_ICON_SIZE = 16;
 const DEFAULT_BUTTON_WELL_ANIMATION_DELAY = 1000;
 
 // A widget displayed instead of the unlock prompt
@@ -338,7 +338,7 @@ export const AuthPrompt = GObject.registerClass({
         }));
         this._mainBox.add_child(this._defaultButtonWell);
 
-        this._spinner = new Animation.Spinner(DEFAULT_BUTTON_WELL_ICON_SIZE);
+        this._spinner = new Animation.Spinner(Main.smallestIconSize);
         this._defaultButtonWell.add_child(this._spinner);
     }
 

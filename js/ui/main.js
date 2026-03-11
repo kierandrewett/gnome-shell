@@ -99,6 +99,12 @@ export let timeLimitsDispatcher = null;
 export let brightnessManager = null;
 export let brightnessDBus = null;
 
+export const iconSizes = [96, 64, 48, 32, 22, 16];
+export const defaultIconSizeIndex = 1;
+export const defaultIconSize = iconSizes[defaultIconSizeIndex];
+export const smallIconSize = 48;
+export const smallestIconSize = iconSizes.at(-1);
+
 let _startDate;
 let _defaultCssStylesheet = null;
 let _cssStylesheet = null;
