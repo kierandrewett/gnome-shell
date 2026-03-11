@@ -37,6 +37,8 @@ const defaultGridModes = [
 const LEFT_DIVIDER_LEEWAY = 20;
 const RIGHT_DIVIDER_LEEWAY = 20;
 
+const MAX_GRID_DIMENSION = GLib.MAXINT32;
+
 /** @enum {number} */
 export const DragLocation = {
     INVALID: 0,
@@ -243,7 +245,7 @@ export const IconGridLayout = GObject.registerClass({
         'columns-per-page': GObject.ParamSpec.int('columns-per-page',
             null, null,
             GObject.ParamFlags.READWRITE,
-            1, GLib.MAXINT32, 6),
+            1, MAX_GRID_DIMENSION, MAX_GRID_DIMENSION),
         'fixed-icon-size': GObject.ParamSpec.int('fixed-icon-size',
             null, null,
             GObject.ParamFlags.READWRITE,
@@ -291,7 +293,7 @@ export const IconGridLayout = GObject.registerClass({
         'rows-per-page': GObject.ParamSpec.int('rows-per-page',
             null, null,
             GObject.ParamFlags.READWRITE,
-            1, GLib.MAXINT32, 4),
+            1, MAX_GRID_DIMENSION, MAX_GRID_DIMENSION),
     },
     Signals: {
         'pages-changed': {},
@@ -1157,8 +1159,8 @@ export const IconGrid = GObject.registerClass({
         layoutParams = Params.parse(layoutParams, {
             allow_incomplete_pages: false,
             orientation: Clutter.Orientation.HORIZONTAL,
-            columns_per_page: 6,
-            rows_per_page: 4,
+            columns_per_page: MAX_GRID_DIMENSION,
+            rows_per_page: MAX_GRID_DIMENSION,
             page_halign: Clutter.ActorAlign.FILL,
             page_padding: new Clutter.Margin(),
             page_valign: Clutter.ActorAlign.FILL,
