@@ -1000,6 +1000,8 @@ export const IconGridLayout = GObject.registerClass({
                         this.notify('icon-size');
                     }
 
+                    this._updatePages();
+
                     this._updateIconSizesLaterId = 0;
                     return GLib.SOURCE_REMOVE;
                 });
