@@ -361,20 +361,32 @@ const UIAreaSelector = GObject.registerClass({
 
         switch (direction) {
         case St.DirectionType.LEFT:
-            cursorX = leftX;
+            if (this._startX < this._lastX)
+                cursorX = leftX;
+            else
+                cursorX = rightX;
             cursorY = ((topY - bottomY) / 2) + bottomY;
             break;
         case St.DirectionType.RIGHT:
-            cursorX = rightX;
+            if (this._startX < this._lastX)
+                cursorX = rightX;
+            else
+                cursorX = leftX;
             cursorY = ((topY - bottomY) / 2) + bottomY;
             break;
         case St.DirectionType.UP:
             cursorX = ((rightX - leftX) / 2) + leftX;
-            cursorY = topY;
+            if (this._startY < this._lastY)
+                cursorY = topY;
+            else
+                cursorY = bottomY;
             break;
         case St.DirectionType.DOWN:
             cursorX = ((rightX - leftX) / 2) + leftX;
-            cursorY = bottomY;
+            if (this._startY < this._lastY)
+                cursorY = bottomY;
+            else
+                cursorY = topY;
             break;
         }
         seat.warp_pointer(cursorX, cursorY);
