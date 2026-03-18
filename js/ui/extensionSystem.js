@@ -561,39 +561,84 @@ export class ExtensionManager extends Signals.EventEmitter {
     }
 
     async _onEnabledExtensionsChanged() {
-        const newEnabledExtensions = this._getEnabledExtensions();
+        // Always record the latest desired state
+        this._pendingEnabledExtensions = this._getEnabledExtensions();
 
-        for (const extension of this._extensions.values()) {
-            const wasEnabled = extension.enabled;
-            extension.enabled = newEnabledExtensions.includes(extension.uuid);
-            if (wasEnabled !== extension.enabled)
-                this.emit('extension-state-changed', extension);
+        // Coalesce: if a run is active, let it fold this change
+        if (this._processingEnabledExtensions)
+            return;
+
+        this._processingEnabledExtensions = true;
+
+        try {
+            do {
+                const newEnabledExtensions = this._pendingEnabledExtensions;
+                this._pendingEnabledExtensions = null;
+
+                // Update 'enabled' property on all extensions
+                // to reflect desired state, and emit change events.
+                const wantSet = new Set(newEnabledExtensions);
+                for (const ext of this._extensions.values()) {
+                    const want = wantSet.has(ext.uuid);
+                    if (ext.enabled !== want) {
+                        ext.enabled = want;
+                        this.emit('extension-state-changed', ext);
+                    }
+                }
+
+                // eslint-disable-next-line no-await-in-loop
+                await this._reconcileEnabledExtensions(newEnabledExtensions);
+            }
+            // Loop condition checks whether new desired state arrived.
+            while (this._pendingEnabledExtensions !== null);
+        } finally {
+            this._processingEnabledExtensions = false;
+
+            if (this._pendingEnabledExtensions)
+                this._onEnabledExtensionsChanged().catch(logError);
         }
+    }
 
-        // Find and disable all the newly disabled extensions: UUIDs found in the
-        // old setting, but not in the new one.
-        const extensionsToDisable = this._extensionOrder
-            .filter(uuid => !newEnabledExtensions.includes(uuid) ||
-                            !this._extensionSupportsSessionMode(uuid));
+    async _reconcileEnabledExtensions(newEnabledExtensions) {
+        // Desired state (already in correct order)
+        const desired =
+            newEnabledExtensions
+            .filter(uuid => this._extensionSupportsSessionMode(uuid));
+        const desiredSet = new Set(desired);
+
+        // Fast-path: already converged *and in the correct order*
+        const cur = this._enabledExtensions ?? [];
+        if (cur.length === desired.length && cur.every((u, i) => u === desired[i]))
+            return;
+
+        // Current effective state
+        const currentSet = new Set(cur);
+
+        // DISABLE (reverse _extensionOrder)
         // Reverse mutates the original array, but .filter() creates a new array.
-        extensionsToDisable.reverse();
+        const toDisable =
+            this._extensionOrder
+            .filter(uuid => currentSet.has(uuid) && !desiredSet.has(uuid))
+            .reverse();
 
-        for (const uuid of extensionsToDisable) {
+        for (const uuid of toDisable) {
             // eslint-disable-next-line no-await-in-loop
             await this._callExtensionDisable(uuid);
+
+            currentSet.delete(uuid);
         }
 
-        // Find and enable all the newly enabled extensions: UUIDs found in the
-        // new setting, but not in the old one.
-        const extensionsToEnable = newEnabledExtensions
-            .filter(uuid => !this._enabledExtensions.includes(uuid) &&
-                             this._extensionSupportsSessionMode(uuid));
-        for (const uuid of extensionsToEnable) {
+        // ENABLE (session-mode order = 'desired' order)
+        const toEnable = desired.filter(uuid => !currentSet.has(uuid));
+
+        for (const uuid of toEnable) {
             // eslint-disable-next-line no-await-in-loop
             await this._callExtensionEnable(uuid);
+
+            currentSet.add(uuid);
         }
 
-        this._enabledExtensions = newEnabledExtensions;
+        this._enabledExtensions = desired.slice();
     }
 
     _onSettingsWritableChanged() {
