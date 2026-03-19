@@ -458,7 +458,7 @@ class GtkNotificationDaemonNotification extends MessageTray.Notification {
     }
 
     _activateAction(actionId, target) {
-        if (actionId.startsWith('app.'))
+        if (this.source.isFdoApp && actionId.startsWith('app.'))
             this.source.activateAction(actionId.slice('app.'.length), target);
         else
             this.source.emitActionInvoked(this.id, actionId, target);
@@ -488,12 +488,20 @@ function InvalidAppError() {}
 export const GtkNotificationDaemonAppSource = GObject.registerClass(
 class GtkNotificationDaemonAppSource extends MessageTray.Source {
     constructor(appId, dbusImpl) {
-        if (!Gio.Application.id_is_valid(appId))
-            throw new InvalidAppError();
-
         const app = Shell.AppSystem.get_default().lookup_app(`${appId}.desktop`);
         if (!app)
             throw new InvalidAppError();
+
+        const isFdoApp = Gio.Application.id_is_valid(appId);
+        if (!isFdoApp) {
+            /* Sanboxed apps use the GtkNotification through the portal, but
+             * it's not a requirement for them to use the FDO standard ID as
+             * they may not be exported on the session bus, so let's simplify
+             * the logic, but not break their notifications.
+             */
+            if (!app.get_windows().some(w => w.get_sandboxed_app_id() === appId))
+                throw new InvalidAppError();
+        }
 
         super({
             title: app.get_name(),
@@ -504,12 +512,18 @@ class GtkNotificationDaemonAppSource extends MessageTray.Source {
         this._appId = appId;
         this._app = app;
         this._dbusImpl = dbusImpl;
+        this.isFdoApp = isFdoApp;
 
         this._notifications = {};
         this._notificationPending = false;
     }
 
     activateAction(actionId, target) {
+        if (!this.isFdoApp) {
+            logError(new Error(`${actionId} cannot be activated for ${this._appId}: Not a valid bus name`));
+            return;
+        }
+
         const params = target ? GLib.Variant.new('av', [target]) : null;
         this._app.activate_action(actionId, params, 0, -1, null).catch(error => {
             logError(error, `Failed to activate action for ${this._appId}`);
