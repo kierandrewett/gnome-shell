@@ -62,11 +62,29 @@ class TestHarness {
         this._events = [];
         this._timeChangeNotify = null;
         this._timeChangeNotifySourceId = 0;
-        this._settings = settings;
+        this._settings = {
+            'org.gnome.desktop.screen-time-limits': {
+                'history-enabled': false,
+                'daily-limit-enabled': false,
+                'daily-limit-seconds': 4 * 60 * 60,
+                'grayscale': false,
+                ...settings['org.gnome.desktop.screen-time-limits'] ?? {},
+            },
+            'org.gnome.desktop.bedtime': {
+                'bedtime-enabled': false,
+                'bedtime-hour': 22,
+                'bedtime-minute': 0,
+                ...settings['org.gnome.desktop.bedtime'] ?? {},
+            },
+        };
         this._settingsChangedCallback = null;
+        this._settingsChangedBedtimeCallback = null;
         this._settingsChangedDailyLimitSecondsCallback = null;
         this._settingsChangedDailyLimitEnabledCallback = null;
         this._settingsChangedGrayscaleCallback = null;
+        this._settingsChangedBedtimeEnabledCallback = null;
+        this._settingsChangedBedtimeHourCallback = null;
+        this._settingsChangedBedtimeMinuteCallback = null;
         this._parentalControlsManagerSessionLimitsChangedCallback = null;
         this._timerChildProxyEstimatedTimesChangedCallback = null;
 
@@ -718,27 +736,53 @@ class TestHarness {
                         // TimeLimitsManager currently uses connectObject(), to
                         // avoid having to reimplement all the argument parsing
                         // code from SignalTracker.
-                        const [
-                            changedStr, changedCallback,
-                            changedDailyLimitSecondsStr, changedDailyLimitSecondsCallback,
-                            changedDailyLimitEnabledStr, changedDailyLimitEnabledCallback,
-                            changedGrayscaleStr, changedGrayscaleCallback,
-                            obj,
-                        ] = args;
+                        if (schemaId === 'org.gnome.desktop.screen-time-limits') {
+                            const [
+                                changedStr, changedCallback,
+                                changedDailyLimitSecondsStr, changedDailyLimitSecondsCallback,
+                                changedDailyLimitEnabledStr, changedDailyLimitEnabledCallback,
+                                changedGrayscaleStr, changedGrayscaleCallback,
+                                obj,
+                            ] = args;
 
-                        if (changedStr !== 'changed' ||
-                            changedDailyLimitSecondsStr !== 'changed::daily-limit-seconds' ||
-                            changedDailyLimitEnabledStr !== 'changed::daily-limit-enabled' ||
-                            changedGrayscaleStr !== 'changed::grayscale' ||
-                            typeof obj !== 'object')
-                            fail('Gio.Settings.connectObject() not called in expected way');
-                        if (this._settingsChangedCallback !== null)
-                            fail('Settings signals already connected');
+                            if (changedStr !== 'changed' ||
+                                changedDailyLimitSecondsStr !== 'changed::daily-limit-seconds' ||
+                                changedDailyLimitEnabledStr !== 'changed::daily-limit-enabled' ||
+                                changedGrayscaleStr !== 'changed::grayscale' ||
+                                typeof obj !== 'object')
+                                fail('Gio.Settings.connectObject() not called in expected way');
+                            if (this._settingsChangedCallback !== null)
+                                fail('Screen time settings signals already connected');
 
-                        this._settingsChangedCallback = changedCallback;
-                        this._settingsChangedDailyLimitSecondsCallback = changedDailyLimitSecondsCallback;
-                        this._settingsChangedDailyLimitEnabledCallback = changedDailyLimitEnabledCallback;
-                        this._settingsChangedGrayscaleCallback = changedGrayscaleCallback;
+                            this._settingsChangedCallback = changedCallback;
+                            this._settingsChangedDailyLimitSecondsCallback = changedDailyLimitSecondsCallback;
+                            this._settingsChangedDailyLimitEnabledCallback = changedDailyLimitEnabledCallback;
+                            this._settingsChangedGrayscaleCallback = changedGrayscaleCallback;
+                        } else if (schemaId === 'org.gnome.desktop.bedtime') {
+                            const [
+                                changedStr, changedCallback,
+                                changedBedtimeEnabledStr, changedBedtimeEnabledCallback,
+                                changedBedtimeHourStr, changedBedtimeHourCallback,
+                                changedBedtimeMinuteStr, changedBedtimeMinuteCallback,
+                                obj,
+                            ] = args;
+
+                            if (changedStr !== 'changed' ||
+                                changedBedtimeEnabledStr !== 'changed::bedtime-enabled' ||
+                                changedBedtimeHourStr !== 'changed::bedtime-hour' ||
+                                changedBedtimeMinuteStr !== 'changed::bedtime-minute' ||
+                                typeof obj !== 'object')
+                                fail('Gio.Settings.connectObject() not called in expected way');
+                            if (this._settingsChangedBedtimeEnabledCallback !== null)
+                                fail('Bedtime settings signals already connected');
+
+                            this._settingsChangedBedtimeCallback = changedCallback;
+                            this._settingsChangedBedtimeEnabledCallback = changedBedtimeEnabledCallback;
+                            this._settingsChangedBedtimeHourCallback = changedBedtimeHourCallback;
+                            this._settingsChangedBedtimeMinuteCallback = changedBedtimeMinuteCallback;
+                        } else {
+                            fail(`Unexpected settings schema ${schemaId}`);
+                        }
                     },
                     get_boolean: key => {
                         return this._settings[schemaId][key];
@@ -811,8 +855,13 @@ class TestHarness {
         case 'settings-change':
             this._settings[event.schemaId][event.key] = event.newValue;
 
-            if (this._settingsChangedCallback)
+            if (event.schemaId === 'org.gnome.desktop.screen-time-limits' &&
+                this._settingsChangedCallback)
                 this._settingsChangedCallback(event.key);
+            if (event.schemaId === 'org.gnome.desktop.bedtime' &&
+                this._settingsChangedBedtimeCallback)
+                this._settingsChangedBedtimeCallback(event.key);
+
             if (event.key === 'daily-limit-seconds' &&
                 this._settingsChangedDailyLimitSecondsCallback)
                 this._settingsChangedDailyLimitSecondsCallback(event.key);
@@ -822,6 +871,15 @@ class TestHarness {
             if (event.key === 'grayscale' &&
                 this._settingsChangedGrayscaleCallback)
                 this._settingsChangedGrayscaleCallback(event.key);
+            if (event.key === 'bedtime-enabled' &&
+                this._settingsChangedBedtimeEnabledCallback)
+                this._settingsChangedBedtimeEnabledCallback(event.key);
+            if (event.key === 'bedtime-hour' &&
+                this._settingsChangedBedtimeHourCallback)
+                this._settingsChangedBedtimeHourCallback(event.key);
+            if (event.key === 'bedtime-minute' &&
+                this._settingsChangedBedtimeMinuteCallback)
+                this._settingsChangedBedtimeMinuteCallback(event.key);
 
             break;
         case 'assertion':
@@ -1046,6 +1104,140 @@ describe('Time limits manager', () => {
         });
         harness.expectState('2024-06-01T01:30:01Z', timeLimitsManager, TimeLimitsState.LIMIT_REACHED);
         harness.shutdownManager('2024-06-01T01:40:00Z', timeLimitsManager);
+
+        harness.run();
+    });
+
+    it('tracks bedtime limit with schedule enabled', () => {
+        const harness = new TestHarness({
+            'org.gnome.desktop.screen-time-limits': {
+                'history-enabled': true,
+                'daily-limit-enabled': false,
+                'daily-limit-seconds': 4 * 60 * 60,
+            },
+            'org.gnome.desktop.bedtime': {
+                'bedtime-enabled': true,
+                'bedtime-hour': 22,
+                'bedtime-minute': 0,
+            },
+        });
+        harness.initializeMockClock('2024-06-01T20:00:00Z');
+        const timeLimitsManager = harness.createTimeLimitsManager();
+
+        harness.expectProperties('2024-06-01T20:00:01Z', timeLimitsManager, {
+            'state': TimeLimitsState.ACTIVE,
+            'dailyLimitEnabled': true,
+            'bedtimeLimitActive': true,
+            'dailyLimitTime': TestHarness.timeStrToSecs('2024-06-01T22:00:00Z'),
+        });
+        harness.expectState('2024-06-01T22:00:01Z', timeLimitsManager, TimeLimitsState.LIMIT_REACHED);
+        harness.expectProperties('2024-06-01T22:00:01Z', timeLimitsManager, {
+            'bedtimeLimitActive': true,
+            'dailyLimitTime': TestHarness.timeStrToSecs('2024-06-01T22:00:00Z'),
+        });
+
+        harness.shutdownManager('2024-06-01T22:10:00Z', timeLimitsManager);
+
+        harness.run();
+    });
+
+    it('tracks bedtime after midnight in a wellbeing day', () => {
+        const harness = new TestHarness({
+            'org.gnome.desktop.screen-time-limits': {
+                'history-enabled': true,
+                'daily-limit-enabled': false,
+                'daily-limit-seconds': 4 * 60 * 60,
+            },
+            'org.gnome.desktop.bedtime': {
+                'bedtime-enabled': true,
+                'bedtime-hour': 1,
+                'bedtime-minute': 30,
+            },
+        });
+        harness.initializeMockClock('2024-06-01T22:00:00Z');
+        const timeLimitsManager = harness.createTimeLimitsManager();
+
+        harness.expectProperties('2024-06-01T22:00:01Z', timeLimitsManager, {
+            'state': TimeLimitsState.ACTIVE,
+            'bedtimeLimitActive': true,
+            'dailyLimitTime': TestHarness.timeStrToSecs('2024-06-02T01:30:00Z'),
+        });
+        harness.expectState('2024-06-02T01:30:01Z', timeLimitsManager, TimeLimitsState.LIMIT_REACHED);
+
+        harness.shutdownManager('2024-06-02T01:40:00Z', timeLimitsManager);
+
+        harness.run();
+    });
+
+    it('uses earliest of daily and bedtime limits', () => {
+        const harness = new TestHarness({
+            'org.gnome.desktop.screen-time-limits': {
+                'history-enabled': true,
+                'daily-limit-enabled': true,
+                'daily-limit-seconds': 4 * 60 * 60,
+            },
+            'org.gnome.desktop.bedtime': {
+                'bedtime-enabled': true,
+                'bedtime-hour': 13,
+                'bedtime-minute': 0,
+            },
+        });
+        harness.initializeMockClock('2024-06-01T10:00:00Z');
+        const timeLimitsManager = harness.createTimeLimitsManager();
+
+        // 4h daily limit reaches 14:00, but bedtime is 13:00, so bedtime wins.
+        harness.expectProperties('2024-06-01T10:00:01Z', timeLimitsManager, {
+            'state': TimeLimitsState.ACTIVE,
+            'bedtimeLimitActive': true,
+            'dailyLimitTime': TestHarness.timeStrToSecs('2024-06-01T13:00:00Z'),
+        });
+        harness.expectState('2024-06-01T13:00:01Z', timeLimitsManager, TimeLimitsState.LIMIT_REACHED);
+        harness.expectProperties('2024-06-01T13:00:01Z', timeLimitsManager, {
+            'bedtimeLimitActive': true,
+            'dailyLimitTime': TestHarness.timeStrToSecs('2024-06-01T13:00:00Z'),
+        });
+
+        harness.shutdownManager('2024-06-01T13:10:00Z', timeLimitsManager);
+
+        harness.run();
+    });
+
+    it('can toggle bedtime on and off via GSettings', () => {
+        const harness = new TestHarness({
+            'org.gnome.desktop.screen-time-limits': {
+                'history-enabled': true,
+                'daily-limit-enabled': false,
+                'daily-limit-seconds': 4 * 60 * 60,
+            },
+            'org.gnome.desktop.bedtime': {
+                'bedtime-enabled': false,
+                'bedtime-hour': 22,
+                'bedtime-minute': 0,
+            },
+        });
+        harness.initializeMockClock('2024-06-01T20:00:00Z');
+        const timeLimitsManager = harness.createTimeLimitsManager();
+
+        // Enable bedtime at 20:30.
+        harness.addSettingsChangeEvent('2024-06-01T20:30:00Z',
+            'org.gnome.desktop.bedtime', 'bedtime-enabled', true);
+        harness.expectProperties('2024-06-01T20:30:01Z', timeLimitsManager, {
+            'state': TimeLimitsState.ACTIVE,
+            'dailyLimitEnabled': true,
+            'bedtimeLimitActive': true,
+            'dailyLimitTime': TestHarness.timeStrToSecs('2024-06-01T22:00:00Z'),
+        });
+
+        // Disable bedtime at 21:00.
+        harness.addSettingsChangeEvent('2024-06-01T21:00:00Z',
+            'org.gnome.desktop.bedtime', 'bedtime-enabled', false);
+        harness.expectProperties('2024-06-01T21:00:01Z', timeLimitsManager, {
+            'state': TimeLimitsState.ACTIVE,
+            'dailyLimitEnabled': false,
+            'bedtimeLimitActive': false,
+        });
+
+        harness.shutdownManager('2024-06-01T21:10:00Z', timeLimitsManager);
 
         harness.run();
     });
