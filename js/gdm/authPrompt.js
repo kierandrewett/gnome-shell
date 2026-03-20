@@ -158,7 +158,7 @@ export const AuthPrompt = GObject.registerClass({
         this._mode = mode;
         this._defaultButtonWellActor = null;
         this._cancelledRetries = 0;
-        this._failedAttempts = 0; //For counting the first 3 failed password. After 3 tries it will trigger the animation again.
+        this._failedAttempts = 0;
 
         let reauthenticationOnly;
         if (this._mode === AuthPromptMode.UNLOCK_ONLY)
@@ -744,7 +744,7 @@ export const AuthPrompt = GObject.registerClass({
     reset() {
         const oldStatus = this.verificationStatus;
         this.verificationStatus = AuthPromptStatus.NOT_VERIFYING;
-        this._failedAttempts = 0; //We are setting the failed attempts count to 0 after the reset.
+        this._failedAttempts = 0;
         this.cancelButton.reactive = this._hasCancelButton;
         this.cancelButton.can_focus = this._hasCancelButton;
         this._preemptiveAnswer = null;
