@@ -10,7 +10,7 @@ import * as Main from './main.js';
 import * as ParentalControlsManager from '../misc/parentalControlsManager.js';
 import * as PopupMenu from './popupMenu.js';
 
-export class AppMenu extends PopupMenu.PopupMenu {
+export class AppMenu extends PopupMenu.PopupScrollMenu {
     /**
      * @param {Clutter.Actor} sourceActor - actor the menu is attached to
      * @param {St.Side} side - arrow side
