@@ -968,6 +968,7 @@ export class PopupMenu extends PopupMenuBase {
         this.actor.style_class = 'popup-menu-boxpointer';
 
         this._boxPointer.bin.set_child(this.box);
+
         this.actor.add_style_class_name('popup-menu');
 
         global.focus_manager.add_group(this.actor);
@@ -1103,6 +1104,30 @@ export class PopupMenu extends PopupMenuBase {
         this._systemModalOpenedId = 0;
 
         super.destroy();
+    }
+}
+
+export class PopupScrollMenu extends PopupMenu {
+    constructor(sourceActor, arrowAlignment, arrowSide, scrollViewParams) {
+        super(sourceActor, arrowAlignment, arrowSide);
+
+        const outerBox = this.box;
+        const innerBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_expand: true,
+        });
+
+        this._scrollView = new St.ScrollView({
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            style_class: 'vfade',
+            ...scrollViewParams,
+            child: innerBox,
+        });
+
+        outerBox.add_child(this._scrollView);
+        this._boxPointer.bin.set_child(outerBox);
+        this.box = innerBox;
     }
 }
 
