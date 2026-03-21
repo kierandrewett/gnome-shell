@@ -506,7 +506,7 @@ export const AuthPrompt = GObject.registerClass({
             this.clear();
         }
 
-        const shouldFreeze = !canRetry || this._failedAttempts >= 3;
+        const shouldFreeze = !canRetry || this._failedAttempts >= this._userVerifier.allowedFailures;
         this.updateSensitivity(!shouldFreeze);
 
         this.setActorInDefaultButtonWell(null);
