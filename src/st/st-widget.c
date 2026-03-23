@@ -1599,25 +1599,43 @@ st_widget_visible_notify (StWidget   *widget,
 }
 
 static void
-st_widget_first_child_notify (StWidget   *widget,
-                              GParamSpec *pspec,
-                              gpointer    data)
+child_added (ClutterActor *actor,
+             ClutterActor *child)
 {
-  StWidgetPrivate *priv = st_widget_get_instance_private (widget);
+  ClutterActor *before, *after;
+  StWidgetPrivate *priv = st_widget_get_instance_private (ST_WIDGET (actor));
 
-  priv->first_child_dirty = TRUE;
-  st_widget_queue_child_styles_update (widget);
+  if (!clutter_actor_is_visible (child))
+    return;
+
+  before = clutter_actor_get_previous_sibling (child);
+  if (find_nearest_visible_backwards (before) == NULL)
+    priv->first_child_dirty = TRUE;
+
+  after = clutter_actor_get_next_sibling (child);
+  if (find_nearest_visible_forward (after) == NULL)
+    priv->last_child_dirty = TRUE;
+
+  if (priv->first_child_dirty || priv->last_child_dirty)
+    st_widget_queue_child_styles_update (ST_WIDGET (actor));
 }
 
 static void
-st_widget_last_child_notify (StWidget   *widget,
-                             GParamSpec *pspec,
-                             gpointer    data)
+child_removed (ClutterActor *actor,
+               ClutterActor *child)
 {
-  StWidgetPrivate *priv = st_widget_get_instance_private (widget);
+  StWidgetPrivate *priv = st_widget_get_instance_private (ST_WIDGET (actor));
 
-  priv->last_child_dirty = TRUE;
-  st_widget_queue_child_styles_update (widget);
+  if (priv->first_visible_child != NULL &&
+      CLUTTER_ACTOR (priv->first_visible_child) == child)
+    priv->first_child_dirty = TRUE;
+
+  if (priv->last_visible_child != NULL &&
+      CLUTTER_ACTOR (priv->last_visible_child) == child)
+    priv->last_child_dirty = TRUE;
+
+  if (priv->first_child_dirty || priv->last_child_dirty)
+    st_widget_queue_child_styles_update (ST_WIDGET (actor));
 }
 
 static void
@@ -1630,12 +1648,13 @@ st_widget_init (StWidget *actor)
   priv->transition_animation = NULL;
 
   /* connect style changed */
+  g_signal_connect (actor, "child-added", G_CALLBACK (child_added), NULL);
+  g_signal_connect (actor, "child-removed", G_CALLBACK (child_removed), NULL);
+
   g_signal_connect (actor, "notify::name", G_CALLBACK (st_widget_name_notify), NULL);
   g_signal_connect (actor, "notify::reactive", G_CALLBACK (st_widget_reactive_notify), NULL);
 
   g_signal_connect (actor, "notify::visible", G_CALLBACK (st_widget_visible_notify), NULL);
-  g_signal_connect (actor, "notify::first-child", G_CALLBACK (st_widget_first_child_notify), NULL);
-  g_signal_connect (actor, "notify::last-child", G_CALLBACK (st_widget_last_child_notify), NULL);
   priv->texture_file_changed_id = g_signal_connect (st_texture_cache_get_default (), "texture-file-changed",
                                                     G_CALLBACK (st_widget_texture_cache_changed), actor);
 
