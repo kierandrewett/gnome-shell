@@ -10,6 +10,7 @@ import * as Signals from '../misc/signals.js';
 import * as BoxPointer from './boxpointer.js';
 import * as Main from './main.js';
 import * as Params from '../misc/params.js';
+import {ensureActorVisibleInScrollView} from '../misc/animationUtils.js';
 
 /** @enum {number} */
 export const Ornament = {
@@ -203,8 +204,11 @@ export const PopupBaseMenuItem = GObject.registerClass({
             this._active = active;
             if (active) {
                 this.add_style_pseudo_class('selected');
-                if (this.can_focus)
+                if (this.can_focus) {
+                    this._focusFromState = true;
                     this.grab_key_focus();
+                    delete this._focusFromState;
+                }
             } else {
                 this.remove_style_pseudo_class('selected');
                 // Remove the CSS active state if the user press the button and
@@ -1128,6 +1132,28 @@ export class PopupScrollMenu extends PopupMenu {
         outerBox.add_child(this._scrollView);
         this._boxPointer.bin.set_child(outerBox);
         this.box = innerBox;
+    }
+
+    open(animate) {
+        if (this.isOpen)
+            return;
+
+        super.open(animate);
+
+        this._focusHandler = global.stage.connect('notify::key-focus', () => {
+            const focusActor = global.stage.key_focus;
+            if (!focusActor._focusFromState)
+                ensureActorVisibleInScrollView(this._scrollView, focusActor);
+        });
+    }
+
+    close(animate) {
+        if (!this.isOpen)
+            return;
+
+        this._focusHandler = global.stage.disconnect(this._focusHandler);
+
+        super.close(animate);
     }
 }
 
