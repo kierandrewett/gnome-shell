@@ -202,10 +202,6 @@ const TouchpadSwipeGesture = GObject.registerClass({
             ? Clutter.EVENT_STOP
             : Clutter.EVENT_PROPAGATE;
     }
-
-    destroy() {
-        global.stage.disconnectObject(this);
-    }
 });
 
 const ScrollGesture = GObject.registerClass({
@@ -718,10 +714,8 @@ export const SwipeTracker = GObject.registerClass({
     }
 
     destroy() {
-        if (this._touchpadGesture) {
-            this._touchpadGesture.destroy();
+        if (this._touchpadGesture)
             delete this._touchpadGesture;
-        }
 
         if (this._panGesture) {
             this._panGesture.actor?.remove_action(this._panGesture);
