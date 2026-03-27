@@ -1376,9 +1376,9 @@ class PopupSubMenuMenuItem extends PopupBaseMenuItem {
 
     setSubmenuShown(open) {
         if (open)
-            this.menu.open(BoxPointer.PopupAnimation.FULL);
+            this.menu.open(true);
         else
-            this.menu.close(BoxPointer.PopupAnimation.FULL);
+            this.menu.close(true);
     }
 
     _setOpenState(open) {
