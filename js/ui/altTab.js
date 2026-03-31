@@ -1006,45 +1006,55 @@ class WindowIcon extends St.BoxLayout {
             orientation: Clutter.Orientation.VERTICAL,
         });
 
+        this._windowPreviewSize = WINDOW_PREVIEW_SIZE;
+        this._appIconSize = APP_ICON_SIZE;
+        this._appIconSizeSmall = APP_ICON_SIZE_SMALL;
+
         this.window = window;
-
-        this._icon = new St.Widget({layout_manager: new Clutter.BinLayout()});
-
-        this.add_child(this._icon);
-        this.label = new St.Label({text: window.get_title()});
 
         const tracker = Shell.WindowTracker.get_default();
         this.app = tracker.get_window_app(window);
 
-        const mutterWindow = this.window.get_compositor_private();
+        this._icon = this._createIcon(window, mode, this.app);
+        this.add_child(this._icon);
+
+        this.label = new St.Label({text: window.get_title()});
+    }
+
+    _createIcon(window, mode, app) {
+        const icon = new St.Widget({layout_manager: new Clutter.BinLayout()});
+
+        const mutterWindow = window.get_compositor_private();
         let size;
 
-        this._icon.destroy_all_children();
+        icon.destroy_all_children();
 
         const scaleFactor = St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
         switch (mode) {
         case AppIconMode.THUMBNAIL_ONLY:
-            size = WINDOW_PREVIEW_SIZE;
-            this._icon.add_child(_createWindowClone(mutterWindow, size * scaleFactor));
+            size = this._windowPreviewSize;
+            icon.add_child(_createWindowClone(mutterWindow, size * scaleFactor));
             break;
 
         case AppIconMode.BOTH:
-            size = WINDOW_PREVIEW_SIZE;
-            this._icon.add_child(_createWindowClone(mutterWindow, size * scaleFactor));
+            size = this._windowPreviewSize;
+            icon.add_child(_createWindowClone(mutterWindow, size * scaleFactor));
 
-            if (this.app) {
-                this._icon.add_child(
-                    this._createAppIcon(this.app, APP_ICON_SIZE_SMALL));
+            if (app) {
+                icon.add_child(
+                    this._createAppIcon(app, this._appIconSizeSmall));
             }
             break;
 
         case AppIconMode.APP_ICON_ONLY:
-            size = APP_ICON_SIZE;
-            this._icon.add_child(this._createAppIcon(this.app, size));
+            size = this._appIconSize;
+            icon.add_child(this._createAppIcon(app, size));
         }
 
-        this._icon.set_size(size * scaleFactor, size * scaleFactor);
+        icon.set_size(size * scaleFactor, size * scaleFactor);
+
+        return icon;
     }
 
     _createAppIcon(app, size) {
