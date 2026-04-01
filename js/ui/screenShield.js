@@ -34,10 +34,10 @@ const LOCKED_STATE_STR = 'screenShield.locked';
 // - STANDARD_FADE_TIME is used when the session goes idle
 // - MANUAL_FADE_TIME is used for lowering the shield when asked by the user,
 //   or when cancelling the dialog
-// - CURTAIN_SLIDE_TIME is used when raising the shield before unlocking
+// - SHIELD_SLIDE_UP_TIME is used when raising the shield before unlocking
 const STANDARD_FADE_TIME = 10000;
 const MANUAL_FADE_TIME = 300;
-const CURTAIN_SLIDE_TIME = 300;
+const SHIELD_SLIDE_UP_TIME = 300;
 
 /**
  * If you are setting org.gnome.desktop.session.idle-delay directly in dconf,
@@ -326,16 +326,6 @@ export class ScreenShield extends Signals.EventEmitter {
         this._ensureUnlockDialog(true);
     }
 
-    _hideLockScreenComplete() {
-        this._lockScreenState = MessageTray.State.HIDDEN;
-        this._lockScreenGroup.hide();
-
-        if (this._dialog) {
-            this._dialog.grab_key_focus();
-            this._dialog.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
-        }
-    }
-
     _showPointer() {
         if (this._cursorVisibleInhibited) {
             const seat = global.stage.context.get_backend().get_default_seat();
@@ -370,33 +360,6 @@ export class ScreenShield extends Signals.EventEmitter {
         this._hidePointer();
     }
 
-    _hideLockScreen(animate) {
-        if (this._lockScreenState === MessageTray.State.HIDDEN)
-            return;
-
-        this._lockScreenState = MessageTray.State.HIDING;
-
-        this._lockDialogGroup.remove_all_transitions();
-
-        // Animate the lock screen out of screen
-        // if velocity is not specified (i.e. we come here from pressing ESC),
-        // use the same speed regardless of original position
-        // if velocity is specified, it's in pixels per milliseconds
-        const height = global.stage.height;
-        const delta = height + this._lockDialogGroup.translation_y;
-        const velocity = height / CURTAIN_SLIDE_TIME;
-        const duration = animate ? delta / velocity : 0;
-
-        this._lockDialogGroup.ease({
-            translation_y: -height,
-            duration,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            onComplete: () => this._hideLockScreenComplete(),
-        });
-
-        this._showPointer();
-    }
-
     _ensureUnlockDialog(allowCancel) {
         if (!this._dialog) {
             const constructor = Main.sessionMode.unlockDialog;
@@ -416,7 +379,6 @@ export class ScreenShield extends Signals.EventEmitter {
                 return false;
             }
 
-            this._dialog.connect('failed', this._onUnlockFailed.bind(this));
             this._wakeUpScreenId = this._dialog.connect(
                 'wake-up-screen', this._wakeUpScreen.bind(this));
         }
@@ -427,13 +389,6 @@ export class ScreenShield extends Signals.EventEmitter {
         else
             this._dialog.grab_key_focus();
         return true;
-    }
-
-    _onUnlockFailed() {
-        this._resetLockScreen({
-            animateLockScreen: true,
-            fadeToBlack: false,
-        });
     }
 
     _resetLockScreen(params) {
@@ -520,7 +475,12 @@ export class ScreenShield extends Signals.EventEmitter {
     }
 
     _continueDeactivate(animate) {
-        this._hideLockScreen(animate);
+        if (this._lockScreenState === MessageTray.State.HIDDEN)
+            throw new Error('ScreenShield is already in state HIDDEN');
+
+        this._lockScreenState = MessageTray.State.HIDING;
+
+        this._showPointer();
 
         if (Main.sessionMode.currentMode === 'unlock-dialog')
             Main.sessionMode.popMode('unlock-dialog');
@@ -535,12 +495,23 @@ export class ScreenShield extends Signals.EventEmitter {
             // gnome-session will reset the idle counter, and
             // gnome-settings-daemon will stop blanking the screen
 
-            this._activationTime = 0;
-            this._setActive(false);
+            this._lockDialogGroup.ease({
+                translation_y: -global.stage.height,
+                duration: animate ? SHIELD_SLIDE_UP_TIME : 0,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onComplete: () => {
+                    this._lockScreenState = MessageTray.State.HIDDEN;
+                    this._lockScreenGroup.hide();
+
+                    this._activationTime = 0;
+                    this._setActive(false);
+                },
+            });
+
             return;
         }
 
-        if (this._dialog && !this._isGreeter)
+        if (this._dialog)
             this._dialog.popModal();
 
         if (this._grab) {
@@ -552,10 +523,15 @@ export class ScreenShield extends Signals.EventEmitter {
         this._shortLightbox.lightOff();
 
         this._lockDialogGroup.ease({
-            translation_y: -global.screen_height,
-            duration: Overview.ANIMATION_TIME,
+            translation_y: -global.stage.height,
+            duration: animate ? SHIELD_SLIDE_UP_TIME : 0,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            onComplete: () => this._completeDeactivate(),
+            onComplete: () => {
+                this._lockScreenState = MessageTray.State.HIDDEN;
+                this._lockScreenGroup.hide();
+
+                this._completeDeactivate();
+            },
         });
     }
 
