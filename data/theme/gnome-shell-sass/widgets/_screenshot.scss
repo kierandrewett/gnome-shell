@@ -114,6 +114,11 @@ $screenshot_ui_button_red: $red_4;
   @extend .icon-button;
 }
 
+.screenshot-ui-bottom-right-button-spacer {
+  width: 10px;
+  height: 5px;
+}
+
 .screenshot-ui-area-indicator-shade {
   background-color: rgba(0,0,0,.3);
 }
