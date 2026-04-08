@@ -56,10 +56,14 @@ export class CtrlAltTabManager {
     }
 
     focusGroup(item, timestamp) {
-        if (item.focusCallback)
+        if (item.focusCallback) {
             item.focusCallback(timestamp);
-        else
+        } else {
+            if (!Main.overview.visible)
+                global.display.unset_input_focus(timestamp);
+
             item.root.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+        }
     }
 
     // Sort the items into a consistent order; panel first, tray last,
