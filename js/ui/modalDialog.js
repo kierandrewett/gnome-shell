@@ -9,6 +9,7 @@ import * as Layout from './layout.js';
 import * as Lightbox from './lightbox.js';
 import * as Main from './main.js';
 import * as Params from '../misc/params.js';
+import * as InputSourceManager from './status/keyboard.js';
 
 const OPEN_AND_CLOSE_TIME = 100;
 const FADE_OUT_DIALOG_TIME = 1000;
@@ -156,6 +157,7 @@ export const ModalDialog = GObject.registerClass({
             onComplete: () => {
                 this._setState(State.OPENED);
                 this.emit('opened');
+                InputSourceManager.getInputSourceManager().tryUpdateInputSource();
             },
         });
     }
@@ -184,6 +186,7 @@ export const ModalDialog = GObject.registerClass({
         this._setState(State.CLOSED);
         this.hide();
         this.emit('closed');
+        InputSourceManager.getInputSourceManager().tryUpdateInputSource();
 
         if (this._destroyOnClose)
             this.destroy();
