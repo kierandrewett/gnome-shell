@@ -45,10 +45,17 @@
  */
 
 static const gchar *brightness_glsl_declarations =
-"uniform float brightness;                                                 \n";
+"uniform float brightness;                                                 \n"
+"uniform float u_corner_radius;                                            \n"
+"uniform vec2  u_size;                                                     \n";
 
 static const gchar *brightness_glsl =
-"  cogl_color_out.rgb *= brightness;                                       \n";
+"  vec2 half_size = 0.5 * u_size;                                          \n"
+"  vec2 q  = abs (cogl_tex_coord_in[0].st * u_size - half_size)            \n"
+"           - (half_size - u_corner_radius);                               \n"
+"  float m = step (length (max (q, vec2 (0.0))) - u_corner_radius, 0.0);   \n"
+"  cogl_color_out.rgb *= brightness * m;                                   \n"
+"  cogl_color_out.a   *= m;                                                \n";
 
 #define MIN_DOWNSCALE_SIZE 256.f
 #define MAX_RADIUS 12.f
@@ -82,11 +89,14 @@ struct _ShellBlurEffect
   FramebufferData background_fb;
   FramebufferData brightness_fb;
   int brightness_uniform;
+  int corner_radius_uniform;
+  int mask_size_uniform;
 
   ShellBlurMode mode;
   float downscale_factor;
   float brightness;
   int radius;
+  float corner_radius;
 };
 
 G_DEFINE_TYPE (ShellBlurEffect, shell_blur_effect, CLUTTER_TYPE_EFFECT)
@@ -96,6 +106,7 @@ enum {
   PROP_RADIUS,
   PROP_BRIGHTNESS,
   PROP_MODE,
+  PROP_CORNER_RADIUS,
   N_PROPS
 };
 
@@ -151,10 +162,11 @@ create_brightness_pipeline (void)
   return cogl_pipeline_copy (brightness_pipeline);
 }
 
-
 static void
 update_brightness (ShellBlurEffect *self,
-                   uint8_t          paint_opacity)
+                   uint8_t          paint_opacity,
+                   float            width,
+                   float            height)
 {
   CoglColor color;
 
@@ -168,6 +180,22 @@ update_brightness (ShellBlurEffect *self,
       cogl_pipeline_set_uniform_1f (self->brightness_fb.pipeline,
                                     self->brightness_uniform,
                                     self->brightness);
+    }
+
+  if (self->corner_radius_uniform > -1)
+    {
+      cogl_pipeline_set_uniform_1f (self->brightness_fb.pipeline,
+                                    self->corner_radius_uniform,
+                                    self->corner_radius);
+    }
+
+  if (self->mask_size_uniform > -1)
+    {
+      const float size[2] = { width, height };
+
+      cogl_pipeline_set_uniform_float (self->brightness_fb.pipeline,
+                                       self->mask_size_uniform,
+                                       2, 1, size);
     }
 }
 
@@ -395,7 +423,7 @@ add_blurred_pipeline (ShellBlurEffect  *self,
    */
   clutter_actor_get_size (self->actor, &width, &height);
 
-  update_brightness (self, paint_opacity);
+  update_brightness (self, paint_opacity, width, height);
 
   pipeline_node = clutter_pipeline_node_new (self->brightness_fb.pipeline);
   clutter_paint_node_set_static_name (pipeline_node, "ShellBlurEffect (final)");
@@ -421,7 +449,7 @@ create_blur_nodes (ShellBlurEffect  *self,
 
   clutter_actor_get_size (self->actor, &width, &height);
 
-  update_brightness (self, paint_opacity);
+  update_brightness (self, paint_opacity, width, height);
   brightness_node = clutter_layer_node_new_to_framebuffer (self->brightness_fb.framebuffer,
                                                            self->brightness_fb.pipeline);
   clutter_paint_node_set_static_name (brightness_node, "ShellBlurEffect (brightness)");
@@ -739,6 +767,10 @@ shell_blur_effect_get_property (GObject    *object,
       g_value_set_enum (value, self->mode);
       break;
 
+    case PROP_CORNER_RADIUS:
+      g_value_set_float (value, self->corner_radius);
+      break;
+
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
     }
@@ -764,6 +796,10 @@ shell_blur_effect_set_property (GObject      *object,
 
     case PROP_MODE:
       shell_blur_effect_set_mode (self, g_value_get_enum (value));
+      break;
+
+    case PROP_CORNER_RADIUS:
+      shell_blur_effect_set_corner_radius (self, g_value_get_float (value));
       break;
 
     default:
@@ -802,6 +838,11 @@ shell_blur_effect_class_init (ShellBlurEffectClass *klass)
                        SHELL_BLUR_MODE_ACTOR,
                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
 
+  properties[PROP_CORNER_RADIUS] =
+    g_param_spec_float ("corner-radius", NULL, NULL,
+                        0.f, G_MAXFLOAT, 0.f,
+                        G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
+
   g_object_class_install_properties (object_class, N_PROPS, properties);
 }
 
@@ -811,12 +852,17 @@ shell_blur_effect_init (ShellBlurEffect *self)
   self->mode = SHELL_BLUR_MODE_ACTOR;
   self->radius = 0;
   self->brightness = 1.f;
+  self->corner_radius = 0.f;
 
   self->actor_fb.pipeline = create_base_pipeline ();
   self->background_fb.pipeline = create_base_pipeline ();
   self->brightness_fb.pipeline = create_brightness_pipeline ();
   self->brightness_uniform =
     cogl_pipeline_get_uniform_location (self->brightness_fb.pipeline, "brightness");
+  self->corner_radius_uniform =
+    cogl_pipeline_get_uniform_location (self->brightness_fb.pipeline, "u_corner_radius");
+  self->mask_size_uniform =
+    cogl_pipeline_get_uniform_location (self->brightness_fb.pipeline, "u_size");
 }
 
 ShellBlurEffect *
@@ -913,4 +959,30 @@ shell_blur_effect_set_mode (ShellBlurEffect *self,
     clutter_effect_queue_repaint (CLUTTER_EFFECT (self));
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_MODE]);
+}
+
+float
+shell_blur_effect_get_corner_radius (ShellBlurEffect *self)
+{
+  g_return_val_if_fail (SHELL_IS_BLUR_EFFECT (self), 0.f);
+
+  return self->corner_radius;
+}
+
+void
+shell_blur_effect_set_corner_radius (ShellBlurEffect *self,
+                                     float            corner_radius)
+{
+  g_return_if_fail (SHELL_IS_BLUR_EFFECT (self));
+
+  if (self->corner_radius == corner_radius)
+    return;
+
+  self->corner_radius = MAX (0.f, corner_radius);
+  self->cache_flags &= ~BLUR_APPLIED;
+
+  if (self->actor)
+    clutter_effect_queue_repaint (CLUTTER_EFFECT (self));
+
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_CORNER_RADIUS]);
 }
