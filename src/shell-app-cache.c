@@ -25,7 +25,10 @@
  * Shell is running.
  */
 
+/* wait 5s between changes to a single desktop entry */
 #define DEFAULT_TIMEOUT_SECONDS 5
+/* only wait 250ms on install */
+#define CREATED_TIMEOUT_MILLISECONDS 250
 
 struct _ShellAppCache
 {
@@ -223,9 +226,9 @@ shell_app_cache_queue_update (ShellAppCache *self)
   if (self->queued_update != 0)
     g_source_remove (self->queued_update);
 
-  self->queued_update = g_timeout_add_seconds_once (DEFAULT_TIMEOUT_SECONDS,
-                                                    shell_app_cache_do_update,
-                                                    self);
+  self->queued_update = g_timeout_add_once (CREATED_TIMEOUT_MILLISECONDS,
+                                            shell_app_cache_do_update,
+                                            self);
 }
 
 static void
