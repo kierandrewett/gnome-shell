@@ -6,3 +6,5 @@
 void _shell_window_tracker_add_child_process_app (ShellWindowTracker *tracker,
                                                   GPid                pid,
                                                   ShellApp           *app);
+
+void _shell_window_tracker_retrack_implicit (ShellWindowTracker *self);

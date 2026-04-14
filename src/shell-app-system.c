@@ -287,6 +287,7 @@ installed_changed (ShellAppCache  *cache,
   g_ptr_array_free (windows, TRUE);
 
   g_signal_emit (self, signals[INSTALLED_CHANGED], 0, NULL);
+  _shell_window_tracker_retrack_implicit (shell_window_tracker_get_default ());
 }
 
 static void

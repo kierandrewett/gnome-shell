@@ -45,6 +45,7 @@ struct _ShellWindowTracker
 
   /* <MetaWindow * window, ShellApp *app> */
   GHashTable *window_to_app;
+  GHashTable *windows_with_implicit_app;
 };
 
 G_DEFINE_TYPE (ShellWindowTracker, shell_window_tracker, G_TYPE_OBJECT);
@@ -386,15 +387,18 @@ get_app_from_window_pid (ShellWindowTracker  *tracker,
  */
 static ShellApp *
 get_app_for_window (ShellWindowTracker    *tracker,
-                    MetaWindow            *window)
+                    MetaWindow            *window,
+                    gboolean              *implicit)
 {
   ShellApp *result = NULL;
   MetaWindow *transient_for;
   const char *startup_id;
 
+  *implicit = FALSE;
+
   transient_for = meta_window_get_transient_for (window);
   if (transient_for != NULL)
-    return get_app_for_window (tracker, transient_for);
+    return get_app_for_window (tracker, transient_for, implicit);
 
   /* First, we check whether we already know about this window,
    * if so, just return that.
@@ -406,6 +410,7 @@ get_app_for_window (ShellWindowTracker    *tracker,
       if (result != NULL)
         {
           g_object_ref (result);
+          *implicit = g_hash_table_contains (tracker->windows_with_implicit_app, window);
           return result;
         }
     }
@@ -433,6 +438,8 @@ get_app_for_window (ShellWindowTracker    *tracker,
   result = get_app_from_gapplication_id (window);
   if (result != NULL)
     return result;
+
+  *implicit = TRUE;
 
   result = get_app_from_window_pid (tracker, window);
   if (result != NULL)
@@ -556,13 +563,17 @@ track_window (ShellWindowTracker *self,
               MetaWindow      *window)
 {
   ShellApp *app;
+  gboolean implicit;
 
-  app = get_app_for_window (self, window);
+  app = get_app_for_window (self, window, &implicit);
   if (!app)
     return;
 
   /* At this point we've stored the association from window -> application */
   g_hash_table_insert (self->window_to_app, window, app);
+
+  if (implicit)
+    g_hash_table_add (self->windows_with_implicit_app, window);
 
   g_signal_connect (window, "notify::wm-class", G_CALLBACK (on_wm_class_changed), self);
   g_signal_connect (window, "notify::title", G_CALLBACK (on_title_changed), self);
@@ -595,6 +606,7 @@ disassociate_window (ShellWindowTracker   *self,
   g_object_ref (app);
 
   g_hash_table_remove (self->window_to_app, window);
+  g_hash_table_remove (self->windows_with_implicit_app, window);
 
   _shell_app_remove_window (app, window);
   g_signal_handlers_disconnect_by_func (window, G_CALLBACK (on_wm_class_changed), self);
@@ -671,7 +683,7 @@ shell_window_tracker_init (ShellWindowTracker *self)
 
   self->window_to_app = g_hash_table_new_full (g_direct_hash, g_direct_equal,
                                                NULL, (GDestroyNotify) g_object_unref);
-
+  self->windows_with_implicit_app = g_hash_table_new (g_direct_hash, g_direct_equal);
 
   g_signal_connect (sn, "changed",
                     G_CALLBACK (on_startup_sequence_changed), self);
@@ -810,6 +822,27 @@ shell_startup_sequence_get_app (MetaStartupSequence *sequence)
   app = shell_app_system_lookup_app (appsys, basename);
   g_free (basename);
   return app;
+}
+
+static void
+collect_windows(gpointer window, gpointer ignore, gpointer array)
+{
+  (void)ignore;
+  g_ptr_array_add (array, window);
+}
+
+void
+_shell_window_tracker_retrack_implicit (ShellWindowTracker *self)
+{
+  GPtrArray *array; /* avoid mutating self->windows_with_implicit_app
+                       while iterating */
+
+  array = g_ptr_array_new ();
+  g_hash_table_foreach (self->windows_with_implicit_app, collect_windows, array);
+  for (guint i = 0; i < array->len; ++i)
+    tracked_window_changed(self, array->pdata[i]);
+
+  g_ptr_array_free (array, TRUE);
 }
 
 /**
