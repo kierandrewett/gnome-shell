@@ -60,7 +60,17 @@ export class CtrlAltTabManager {
     // and everything else in between, sorted by X coordinate, so that
     // they will have the same left-to-right ordering in the
     // Ctrl-Alt-Tab dialog as they do onscreen.
-    _sortItems(a, b) {
+    _sortItems(focusGroup, a, b) {
+        if (focusGroup === a.root)
+            return -1;
+        if (focusGroup === b.root)
+            return 1;
+
+        if (a.isFocused?.())
+            return -1;
+        if (b.isFocused?.())
+            return 1;
+
         if (a.sortGroup !== b.sortGroup)
             return a.sortGroup - b.sortGroup;
 
@@ -85,6 +95,7 @@ export class CtrlAltTabManager {
                 focusCallback: timestamp => this._focusWindows(timestamp),
                 iconName: 'shell-focus-windows-symbolic',
                 sortGroup: SortGroup.TOP,
+                isFocused: () => !global.stage.key_focus,
             });
         }
 
@@ -109,6 +120,7 @@ export class CtrlAltTabManager {
                     focusCallback: timestamp => {
                         Main.activateWindow(windows[i], timestamp);
                     },
+                    isFocused: () => windows[i].has_focus(),
                     iconActor: icon,
                     iconName,
                     sortGroup: SortGroup.MIDDLE,
@@ -119,7 +131,10 @@ export class CtrlAltTabManager {
         if (!items.length)
             return;
 
-        items.sort(this._sortItems.bind(this));
+        const {keyFocus} = global.stage;
+        const focusGroup = keyFocus ? global.focus_manager.get_group(keyFocus) : null;
+
+        items.sort((a, b) => this._sortItems(focusGroup, a, b));
 
         if (!this._popup) {
             this._popup = new CtrlAltTabPopup(items);
