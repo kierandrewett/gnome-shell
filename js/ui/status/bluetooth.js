@@ -58,7 +58,8 @@ const BtClient = GObject.registerClass({
             const newAdapter = this._client.default_adapter ?? null;
 
             this._adapter = newAdapter;
-            this._devices.clear();
+            this._devices.forEach(
+                (dev, path) => this._removeDevicePath(path));
             this.emit('devices-changed');
 
             this.notify('active');
@@ -90,7 +91,7 @@ const BtClient = GObject.registerClass({
             this._addDevice(deviceStore.get_item(i));
 
         this._client.connect('device-removed', (c, path) => {
-            this._devices.delete(path);
+            this._removeDevicePath(path);
             this.emit('device-removed', path);
             this.emit('devices-changed');
         });
@@ -188,12 +189,24 @@ const BtClient = GObject.registerClass({
         if (this._devices.has(path))
             return;
 
-        device.connect('notify::alias', () => this._queueDevicesChanged());
-        device.connect('notify::paired', () => this._queueDevicesChanged());
-        device.connect('notify::trusted', () => this._queueDevicesChanged());
-        device.connect('notify::connected', () => this._queueDevicesChanged());
+        device.connectObject(
+            'notify::alias', () => this._queueDevicesChanged(),
+            'notify::paired', () => this._queueDevicesChanged(),
+            'notify::trusted', () => this._queueDevicesChanged(),
+            'notify::connected', () => this._queueDevicesChanged(),
+            this);
 
         this._devices.set(path, device);
+    }
+
+    _removeDevicePath(path) {
+        const device = this._devices.get(path);
+
+        if (!device)
+            return;
+
+        device.disconnectObject(this);
+        this._devices.delete(path);
     }
 });
 
