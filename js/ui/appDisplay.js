@@ -1333,17 +1333,17 @@ class AppDisplay extends BaseAppView {
 
         this._placeholder = null;
 
-        this._grabFocusAfterRefresh = false;
-        this.connect_after('show', () => {
+        this._moveFocusAfterRefresh = false;
+        this.connect_after('notify::mapped', () => {
             const firstItem = this._grid.getItemAt(0, 0);
             if (firstItem !== null) {
-                firstItem.grab_key_focus();
-                this._grabFocusAfterRefresh = false;
+                this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+                this._moveFocusAfterRefresh = false;
             } else {
                 // the first time the applications list is shown, the list
                 // isn't filled, so we must wait until it is created and only
                 // then move the focus into it.
-                this._grabFocusAfterRefresh = true;
+                this._moveFocusAfterRefresh = true;
             }
         });
 
@@ -1394,9 +1394,9 @@ class AppDisplay extends BaseAppView {
         });
 
         super._redisplay();
-        if (this._grabFocusAfterRefresh) {
-            this._grid.getItemAt(0, 0)?.grab_key_focus();
-            this._grabFocusAfterRefresh = false;
+        if (this._moveFocusAfterRefresh) {
+            this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            this._moveFocusAfterRefresh = false;
         }
     }
 
