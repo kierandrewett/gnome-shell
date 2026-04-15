@@ -1374,12 +1374,21 @@ class AppDisplay extends BaseAppView {
         super.vfunc_unmap();
     }
 
+    vfunc_navigate_focus(from, direction) {
+        if (!super.vfunc_navigate_focus(from, direction))
+            this.grab_key_focus();
+        return true;
+    }
+
     _redisplay() {
         this._folderIcons.forEach(icon => {
             icon.view._redisplay();
         });
 
         super._redisplay();
+
+        if (this.has_key_focus() && this._grid.get_n_children() > 1)
+            this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
     }
 
     _savePages() {
