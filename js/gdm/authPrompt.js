@@ -14,6 +14,7 @@ import * as GdmUtil from './util.js';
 import * as Params from '../misc/params.js';
 import * as ShellEntry from '../ui/shellEntry.js';
 import * as UserWidget from '../ui/userWidget.js';
+import * as Util from '../misc/util.js';
 import {wiggle} from '../misc/animationUtils.js';
 
 import {loadInterfaceXML} from '../misc/fileUtils.js';
@@ -681,7 +682,7 @@ export const AuthPrompt = GObject.registerClass({
         this._message.show();
         if (message) {
             this._message.remove_all_transitions();
-            this._message.text = message;
+            this._message.text = Util.preventOrphanWords(message);
             this._message.opacity = 255;
             this.get_accessible().emit('notification', message, Atk.Live.ASSERTIVE);
         } else {

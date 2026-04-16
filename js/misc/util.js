@@ -469,3 +469,17 @@ export class Highlighter {
         return escaped.join('');
     }
 }
+
+/**
+ * Replaces the last space in a string with a non-breaking space
+ * to prevent orphan words on the last line of wrapped text.
+ * 
+ * @param {string} text - The input text
+ * @returns {string} The formatted text
+ */
+export function preventOrphanWords(text) {
+    if (typeof text !== 'string' || !text.includes(' '))
+        return text;
+
+    return text.trim().replace(/ ([^ ]+)$/, '\u00A0$1');
+}
