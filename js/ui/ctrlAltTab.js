@@ -51,7 +51,7 @@ export class CtrlAltTabManager {
 
     focusGroup(item, timestamp) {
         if (item.focusCallback)
-            item.focusCallback(timestamp);
+            item.focusCallback(timestamp)?.catch?.(logError);
         else
             item.root.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
     }

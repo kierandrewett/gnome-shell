@@ -422,10 +422,16 @@ class ControlsManager extends St.Widget {
             _('Apps'),
             'shell-focus-app-grid-symbolic', {
                 proxy: this,
-                focusCallback: () => {
+                focusCallback: async () => {
                     this.dash.showAppsButton.checked = true;
-                    this.appDisplay.navigate_focus(
-                        null, St.DirectionType.TAB_FORWARD, false);
+
+                    try {
+                        await this._stateAdjustment.waitForTransitionAsync(this);
+                        if (this._stateAdjustment.value === ControlsState.APP_GRID) {
+                            this.appDisplay.navigate_focus(null,
+                                St.DirectionType.TAB_FORWARD, false);
+                        }
+                    } catch {}
                 },
             });
 
@@ -434,10 +440,16 @@ class ControlsManager extends St.Widget {
             _('Windows'),
             'shell-focus-windows-symbolic', {
                 proxy: this,
-                focusCallback: () => {
+                focusCallback: async () => {
                     this.dash.showAppsButton.checked = false;
-                    this._workspacesDisplay.navigate_focus(
-                        null, St.DirectionType.TAB_FORWARD, false);
+
+                    try {
+                        await this._stateAdjustment.waitForTransitionAsync(this);
+                        if (this._stateAdjustment.value === ControlsState.WINDOW_PICKER) {
+                            this._workspacesDisplay.navigate_focus(null,
+                                St.DirectionType.TAB_FORWARD, false);
+                        }
+                    } catch {}
                 },
             });
 
