@@ -21,6 +21,7 @@
 #pragma once
 
 #include <clutter/clutter.h>
+#include <st/st.h>
 
 G_BEGIN_DECLS
 
@@ -55,7 +56,15 @@ void shell_blur_effect_set_mode (ShellBlurEffect *self,
                                  ShellBlurMode    mode);
 
 float shell_blur_effect_get_corner_radius (ShellBlurEffect *self);
+/* Set all corners at once, or pass -1 to follow StWidget styling. */
 void shell_blur_effect_set_corner_radius (ShellBlurEffect *self,
                                           float            corner_radius);
+
+float shell_blur_effect_get_corner_radius_for_corner (ShellBlurEffect *self,
+                                                      StCorner         corner);
+/* Pass -1 for a corner to follow the attached StWidget's themed radius. */
+void shell_blur_effect_set_corner_radius_for_corner (ShellBlurEffect *self,
+                                                     StCorner         corner,
+                                                     float            corner_radius);
 
 G_END_DECLS
