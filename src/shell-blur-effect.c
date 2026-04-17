@@ -51,9 +51,11 @@ static const gchar *brightness_glsl_declarations =
 
 static const gchar *brightness_glsl =
 "  vec2 half_size = 0.5 * u_size;                                          \n"
+"  float corner_radius = min (u_corner_radius, min (half_size.x,           \n"
+"                                                    half_size.y));        \n"
 "  vec2 q  = abs (cogl_tex_coord_in[0].st * u_size - half_size)            \n"
-"           - (half_size - u_corner_radius);                               \n"
-"  float m = step (length (max (q, vec2 (0.0))) - u_corner_radius, 0.0);   \n"
+"           - (half_size - corner_radius);                                 \n"
+"  float m = step (length (max (q, vec2 (0.0))) - corner_radius, 0.0);     \n"
 "  cogl_color_out.rgb *= brightness * m;                                   \n"
 "  cogl_color_out.a   *= m;                                                \n";
 
