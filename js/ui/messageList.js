@@ -1646,6 +1646,9 @@ export const MessageView = GObject.registerClass({
     }
 
     clear() {
+        // Make sure groups are collapsed before clearing
+        this.collapse();
+
         const messages = this.messages.filter(msg => msg.canClose());
 
         // If there are few messages, letting them all zoom out looks OK

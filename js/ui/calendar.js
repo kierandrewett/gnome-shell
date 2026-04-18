@@ -867,11 +867,13 @@ class CalendarMessageList extends St.Widget {
         const onScrollbar =
             this._scrollView.contains(targetActor) &&
             !this._messageView.contains(targetActor);
+        const onClearButton = this._clearButton === targetActor;
 
         if ((event.type() === Clutter.EventType.BUTTON_PRESS ||
             event.type() === Clutter.EventType.TOUCH_BEGIN) &&
             !this._messageView.expandedGroup.contains(targetActor) &&
-            !onScrollbar)
+            !onScrollbar &&
+            !onClearButton)
             this._messageView.collapse();
 
         return Clutter.EVENT_PROPAGATE;
