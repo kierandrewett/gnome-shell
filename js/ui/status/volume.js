@@ -48,8 +48,8 @@ const StreamSlider = GObject.registerClass({
             schema_id: 'org.gnome.desktop.sound',
         });
         this._soundSettings.connect(`changed::${ALLOW_AMPLIFIED_VOLUME_KEY}`,
-            () => this._amplifySettingsChanged());
-        this._amplifySettingsChanged();
+            () => this._amplifySettingsChanged(true));
+        this._amplifySettingsChanged(false);
 
         this._sliderChangedId = this.slider.connect('notify::value',
             () => this._sliderChanged());
@@ -99,7 +99,7 @@ const StreamSlider = GObject.registerClass({
 
         if (this._stream) {
             this._connectStream(this._stream);
-            this._updateVolume();
+            this._updateVolume(false);
         } else {
             this.emit('stream-updated');
         }
@@ -109,8 +109,8 @@ const StreamSlider = GObject.registerClass({
 
     _connectStream(stream) {
         stream.connectObject(
-            'notify::is-muted', this._updateVolume.bind(this),
-            'notify::volume', this._updateVolume.bind(this), this);
+            'notify::is-muted', this._updateVolume.bind(this, true),
+            'notify::volume', this._updateVolume.bind(this, true), this);
     }
 
     _lookupDevice(_id) {
@@ -157,6 +157,7 @@ const StreamSlider = GObject.registerClass({
     }
 
     _setActiveDevice(activeId) {
+        this._activeId = activeId;
         for (const [id, item] of this._deviceItems) {
             item.setOrnament(id === activeId
                 ? PopupMenu.Ornament.CHECK
@@ -223,16 +224,18 @@ const StreamSlider = GObject.registerClass({
         this.slider.unblock_signal_handler(this._sliderChangedId);
     }
 
-    _updateVolume() {
+    _updateVolume(shouldShowOSD) {
         const muted = this._stream.is_muted;
         this._changeSlider(muted
             ? 0 : this._stream.volume / this._control.get_vol_max_norm());
         this.iconLabel = muted ? _('Unmute') : _('Mute');
         this._updateIcon();
         this.emit('stream-updated');
+        if (shouldShowOSD && !this._inDrag)
+            this.showOSD();
     }
 
-    _amplifySettingsChanged() {
+    _amplifySettingsChanged(shouldShowOSD) {
         this._allowAmplified = this._soundSettings.get_boolean(ALLOW_AMPLIFIED_VOLUME_KEY);
 
         const maxLevel = this._allowAmplified
@@ -244,7 +247,7 @@ const StreamSlider = GObject.registerClass({
             this.slider.addMark(1);
 
         if (this._stream)
-            this._updateVolume();
+            this._updateVolume(shouldShowOSD);
     }
 
     _updateIcon() {
@@ -281,11 +284,23 @@ const StreamSlider = GObject.registerClass({
         return maxVolume / this._control.get_vol_max_norm();
     }
 
+    getShortLabel() {
+        if (!this._activeId)
+            return null;
+
+        const device = this._lookupDevice(this._activeId);
+        if (!device)
+            return null;
+
+        return device.origin;
+    }
+
     showOSD() {
         const gicon = new Gio.ThemedIcon({name: this.getIcon()});
         const level = this.getLevel();
         const maxLevel = this.getMaxLevel();
-        Main.osdWindowManager.showAll(gicon, null, level, maxLevel);
+        const label = this.getShortLabel();
+        Main.osdWindowManager.showAll(gicon, label, level, maxLevel);
     }
 });
 
