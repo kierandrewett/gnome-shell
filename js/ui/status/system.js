@@ -178,7 +178,7 @@ class ShutdownItem extends QuickSettingsItem {
         this._systemActions = new SystemActions.getDefault();
         this._items = [];
 
-        this.menu.setHeader('system-shutdown-symbolic', C_('title', 'Power Off'));
+        this.menu.setHeader('system-shutdown-symbolic', C_('title for group of power actions', 'Power Off'));
 
         this._addSystemAction(_('Suspend'), 'can-suspend', () => {
             this._systemActions.activateSuspend();
