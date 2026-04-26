@@ -1,6 +1,7 @@
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Gtk from 'gi://Gtk?version=4.0';
 
 import {setConsoleLogDomain} from 'console';
 const Package = imports.package;
@@ -17,6 +18,7 @@ class Application extends Adw.Application {
         super._init({
             application_id: Package.name,
             version: Package.version,
+            support_save: true,
         });
 
         this.connect('window-removed', (a, window) => window.run_dispose());
@@ -33,6 +35,16 @@ class Application extends Adw.Application {
             this._window = new ExtensionsWindow({application: this});
 
         this._window.present();
+    }
+
+    vfunc_restore_window(reason) {
+        if (reason < Gtk.RestoreReason.LAUNCH)
+            return;
+
+        if (this._window)
+            return;
+
+        this._window = new ExtensionsWindow({application: this});
     }
 
     vfunc_startup() {
