@@ -341,6 +341,9 @@ export const LayoutManager = GObject.registerClass({
 
         const monitorManager = global.backend.get_monitor_manager();
         monitorManager.connectObject(
+            'monitors-changed-internal', this._monitorsChangedInternal.bind(this),
+            this);
+        monitorManager.connectObject(
             'monitors-changed', this._monitorsChanged.bind(this),
             this);
         this._monitorsChanged();
@@ -630,15 +633,17 @@ export const LayoutManager = GObject.registerClass({
         }
     }
 
-    _monitorsChanged() {
+    _monitorsChangedInternal() {
         this._updateMonitors();
         this._updateBoxes();
         this._updateHotCorners();
         this._updateBackgrounds().catch(logError);
         this._updateFullscreen();
         this._updateVisibility();
-        this._queueUpdateRegions();
+    }
 
+    _monitorsChanged() {
+        this._updateRegions();
         this.emit('monitors-changed');
     }
 
