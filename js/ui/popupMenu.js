@@ -955,13 +955,12 @@ export class PopupMenuBase extends Signals.EventEmitter {
     }
 
     getFocusWhenUsingKeyboard() {
-        const currentEventType = Clutter.get_current_event()?.type();
-        const isKeyEvent =
-            currentEventType === Clutter.EventType.KEY_PRESS ||
-            currentEventType === Clutter.EventType.KEY_RELEASE;
-
-        if (isKeyEvent)
+        switch (Clutter.get_current_event()?.type()) {
+        case Clutter.EventType.KEY_PRESS:
+        case Clutter.EventType.KEY_RELEASE:
             this.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            break;
+        }
     }
 }
 
