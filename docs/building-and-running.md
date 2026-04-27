@@ -63,7 +63,14 @@ Refer to the [README][toolbox-tools] for further information on the scripts.
 
 It is possible to run gnome-shell as nested instance using Devkit.
 
-The `run-gnome-shell` script will automatically do that when run from
+Devkit requires the mutter-devel package. Run the following command to install
+it in the created container:
+
+```sh
+$ toolbox run --container gnome-shell-devel sudo dnf install mutter-devel
+```
+
+The `run-gnome-shell` script will automatically run gnome-shell when run from
 a graphical session, or you can run the following command:
 
 ```sh
