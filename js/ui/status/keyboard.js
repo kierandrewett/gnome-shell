@@ -716,6 +716,9 @@ export class InputSourceManager extends Signals.EventEmitter {
         // the focus change caused by the switcher popup causing this purpose change.
         if (this._switcherPopup)
             return;
+
+        let isUnlock = false;
+
         if (purpose === IBus.InputPurpose.PASSWORD) {
             if (Object.keys(this._inputSources).length === Object.keys(this._ibusSources).length)
                 return;
@@ -728,8 +731,23 @@ export class InputSourceManager extends Signals.EventEmitter {
             if (!this._disableIBus)
                 return;
             this._disableIBus = false;
+            isUnlock = true;
         }
+
+        // Keep the synchronous reload at the top level.
+        // This is strictly required for the proper initialization of GDM (Greeter).
         this.reload();
+
+        // FIX: Retry activation after unlock to bypass the DBus CANCELLED race condition.
+        // This ensures the current input source is properly reactivated once focus is stable,
+        // preventing it from resetting to the first item in the list.
+        if (isUnlock && !Main.sessionMode.isGreeter) {
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+                if (this._mruSources && this._mruSources.length > 0)
+                    this._mruSources[0].activate(false);
+                return GLib.SOURCE_REMOVE;
+            });
+        }
     }
 
     _getNewInputSource(current) {
