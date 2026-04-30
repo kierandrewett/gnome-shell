@@ -213,6 +213,14 @@ export const TimeLimitsManager = GObject.registerClass({
             'changed::daily-limit-enabled', () => this.notify('daily-limit-enabled'),
             'changed::grayscale', () => this.notify('grayscale-enabled'),
             this);
+        this._bedtimeSettings = this._settingsFactory.new('org.gnome.desktop.bedtime');
+        this._bedtimeSettings.connectObject(
+            'changed', () => this._updateStateMachine(),
+            'changed::bedtime-enabled', () => this.notify('daily-limit-enabled'),
+            'changed::bedtime-hour', () => this.notify('daily-limit-time'),
+            'changed::bedtime-minute', () => this.notify('daily-limit-time'),
+            this);
+
 
         this._state = TimeLimitsState.DISABLED;
         this._stateTransitions = [];
@@ -923,6 +931,26 @@ export const TimeLimitsManager = GObject.registerClass({
         return dateTime.format_iso8601();
     }
 
+    _calculateWellbeingBedtimeSecs(startOfTodaySecs) {
+        const startOfTodayDate = GLib.DateTime.new_from_unix_local(startOfTodaySecs);
+        const wellbeingBedtimeHour = this.wellbeingBedtimeHour;
+        const wellbeingBedtimeMinute = this.wellbeingBedtimeMinute;
+
+        let bedtimeDate = GLib.DateTime.new_local(
+            startOfTodayDate.get_year(),
+            startOfTodayDate.get_month(),
+            startOfTodayDate.get_day_of_month(),
+            wellbeingBedtimeHour,
+            wellbeingBedtimeMinute,
+            0);
+
+        /* Bedtimes from 00:00 to 02:59 belong to the next calendar day. */
+        if (wellbeingBedtimeHour < 3)
+            bedtimeDate = bedtimeDate.add_days(1);
+
+        return bedtimeDate.to_unix();
+    }
+
     _updateState() {
         console.assert(this._state !== TimeLimitsState.DISABLED,
             'Time limits should not be disabled when updating timer');
@@ -959,10 +987,14 @@ export const TimeLimitsManager = GObject.registerClass({
         const activeTimeTodaySecs = this._calculateActiveTimeTodaySecs(nowSecs, startOfTodaySecs);
         const wellbeingDailyLimitSecs = this._screenTimeLimitSettings.get_uint('daily-limit-seconds');
         const wellbeingDailyLimitEnabled = this._screenTimeLimitSettings.get_boolean('daily-limit-enabled');
+        const wellbeingBedtimeEnabled = this.wellbeingBedtimeEnabled;
+        const wellbeingBedtimeSecs = wellbeingBedtimeEnabled ? this._calculateWellbeingBedtimeSecs(startOfTodaySecs) : 0;
 
         const wellbeingDailyLimitDebug = wellbeingDailyLimitEnabled ? `${wellbeingDailyLimitSecs}s` : 'disabled';
+        const wellbeingBedtimeDebug = wellbeingBedtimeEnabled ? this._unixToString(wellbeingBedtimeSecs) : 'disabled';
         console.debug('TimeLimitsManager: Wellbeing active time today: ' +
             `${activeTimeTodaySecs}s, daily limit ${wellbeingDailyLimitDebug}`);
+        console.debug(`TimeLimitsManager: Wellbeing bedtime: ${wellbeingBedtimeDebug}`);
 
 
         // Update TimeLimitsState. When the user is inactive, there's no point
@@ -986,7 +1018,8 @@ export const TimeLimitsManager = GObject.registerClass({
                 // Schedule an update for when we expect the session limit will be reached.
                 this._scheduleUpdateState(currentSessionEnd - nowSecs);
             }
-        } else if (wellbeingDailyLimitEnabled && activeTimeTodaySecs >= wellbeingDailyLimitSecs) {
+        } else if ((wellbeingDailyLimitEnabled && activeTimeTodaySecs >= wellbeingDailyLimitSecs) ||
+                   (wellbeingBedtimeEnabled && nowSecs >= wellbeingBedtimeSecs)) {
             newState = TimeLimitsState.LIMIT_REACHED;
 
             // Schedule an update for when the daily limit will be reset again.
@@ -994,9 +1027,17 @@ export const TimeLimitsManager = GObject.registerClass({
         } else if (this._userState === UserState.ACTIVE) {
             newState = TimeLimitsState.ACTIVE;
 
-            // Schedule an update for when we expect the wellbeing daily limit will be reached.
+            // Schedule an update for when we expect a wellbeing limit will be reached.
+            let nextWellbeingLimitTimeout = Number.POSITIVE_INFINITY;
+
             if (wellbeingDailyLimitEnabled)
-                this._scheduleUpdateState(wellbeingDailyLimitSecs - activeTimeTodaySecs);
+                nextWellbeingLimitTimeout = wellbeingDailyLimitSecs - activeTimeTodaySecs;
+
+            if (wellbeingBedtimeEnabled)
+                nextWellbeingLimitTimeout = Math.min(nextWellbeingLimitTimeout, wellbeingBedtimeSecs - nowSecs);
+
+            if (Number.isFinite(nextWellbeingLimitTimeout))
+                this._scheduleUpdateState(nextWellbeingLimitTimeout);
         } else {
             // User is inactive, so no point scheduling anything until they become
             // active again.
@@ -1062,14 +1103,43 @@ export const TimeLimitsManager = GObject.registerClass({
     }
 
     /**
+     * Whether the wellbeing bedtime schedule is enabled.
+     *
+     * @type {boolean}
+     */
+    get wellbeingBedtimeEnabled() {
+        return this._bedtimeSettings.get_boolean('bedtime-enabled');
+    }
+
+    /**
+     * Wellbeing bedtime hour.
+     *
+     * @type {number}
+     */
+    get wellbeingBedtimeHour() {
+        return this._bedtimeSettings.get_uint('bedtime-hour');
+    }
+
+    /**
+     * Wellbeing bedtime minute.
+     *
+     * @type {number}
+     */
+    get wellbeingBedtimeMinute() {
+        return this._bedtimeSettings.get_uint('bedtime-minute');
+    }
+
+    /**
      * The time when the daily limit will be reached. If the user is currently
      * active, and has not reached the limit, this is a non-zero value in the
      * future. If the user has already reached the limit, this is the time when
      * the limit was reached. If the user is inactive, and has not reached the
-     * limit, or if time limits are disabled, this is zero.
-     * It’s measured in real time seconds.
+     * usage-based limit, or if time limits are disabled, this is zero, except
+     * for bedtime limits, which are wall-clock deadlines and are reported
+     * regardless of activity state.
+     * It's measured in real time seconds.
      *
-     * Considers both the parental controls and wellbeing limits.
+     * Considers the parental controls, wellbeing daily, and bedtime limits.
      *
      * @type {number}
      */
@@ -1089,33 +1159,55 @@ export const TimeLimitsManager = GObject.registerClass({
         case TimeLimitsState.DISABLED:
             return 0;
         case TimeLimitsState.ACTIVE: {
-            if (!this.wellbeingDailyLimitEnabled)
+            if (!this.wellbeingDailyLimitEnabled && !this.wellbeingBedtimeEnabled)
                 return 0;
 
             const nowSecs = this.getCurrentTime();
             const [startOfTodaySecs] = this._getStartOfTodaySecs(nowSecs);
-            const activeTimeTodaySecs = this._calculateActiveTimeTodaySecs(nowSecs, startOfTodaySecs);
-            const wellbeingDailyLimitSecs = this._screenTimeLimitSettings.get_uint('daily-limit-seconds');
+            const limitTimes = [];
 
-            console.assert(wellbeingDailyLimitSecs >= activeTimeTodaySecs, 'Active time unexpectedly high');
+            if (this.wellbeingDailyLimitEnabled && this._userState === UserState.ACTIVE) {
+                const activeTimeTodaySecs = this._calculateActiveTimeTodaySecs(nowSecs, startOfTodaySecs);
+                const wellbeingDailyLimitSecs = this._screenTimeLimitSettings.get_uint('daily-limit-seconds');
 
-            if (this._userState === UserState.ACTIVE)
-                return nowSecs + (wellbeingDailyLimitSecs - activeTimeTodaySecs);
-            else
+                console.assert(wellbeingDailyLimitSecs >= activeTimeTodaySecs, 'Active time unexpectedly high');
+                limitTimes.push(nowSecs + (wellbeingDailyLimitSecs - activeTimeTodaySecs));
+            }
+
+            if (this.wellbeingBedtimeEnabled)
+                limitTimes.push(this._calculateWellbeingBedtimeSecs(startOfTodaySecs));
+
+            if (limitTimes.length === 0)
                 return 0;
+
+            return Math.min(...limitTimes);
         }
         case TimeLimitsState.LIMIT_REACHED: {
             const nowSecs = this.getCurrentTime();
             const [startOfTodaySecs] = this._getStartOfTodaySecs(nowSecs);
-            const wellbeingDailyLimitSecs = this._screenTimeLimitSettings.get_uint('daily-limit-seconds');
-            const wellbeingDailyLimitReachedAtSecs =
-                this._calculateWellbeingDailyLimitReachedAtSecs(nowSecs,
-                    wellbeingDailyLimitSecs, startOfTodaySecs);
+            const reachedAtTimes = [];
 
-            console.assert(wellbeingDailyLimitReachedAtSecs > 0,
-                'Daily limit reached-at unexpectedly low');
+            if (this.wellbeingDailyLimitEnabled) {
+                const wellbeingDailyLimitSecs = this._screenTimeLimitSettings.get_uint('daily-limit-seconds');
+                const wellbeingDailyLimitReachedAtSecs =
+                    this._calculateWellbeingDailyLimitReachedAtSecs(nowSecs,
+                        wellbeingDailyLimitSecs, startOfTodaySecs);
 
-            return wellbeingDailyLimitReachedAtSecs;
+                if (wellbeingDailyLimitReachedAtSecs > 0)
+                    reachedAtTimes.push(wellbeingDailyLimitReachedAtSecs);
+            }
+
+            if (this.wellbeingBedtimeEnabled) {
+                const wellbeingBedtimeSecs = this._calculateWellbeingBedtimeSecs(startOfTodaySecs);
+
+                if (nowSecs >= wellbeingBedtimeSecs)
+                    reachedAtTimes.push(wellbeingBedtimeSecs);
+            }
+
+            console.assert(reachedAtTimes.length > 0,
+                'Wellbeing limit reached-at unexpectedly low');
+
+            return reachedAtTimes.length > 0 ? Math.min(...reachedAtTimes) : 0;
         }
         default:
             console.assert(false, `Unexpected state ${this._state}`);
@@ -1124,7 +1216,7 @@ export const TimeLimitsManager = GObject.registerClass({
     }
 
     /**
-     * Whether the daily limit is enabled.
+     * Whether there's a daily limit enabled.
      *
      * Considers both the parental controls and wellbeing limits.
      *
@@ -1132,7 +1224,26 @@ export const TimeLimitsManager = GObject.registerClass({
      */
     get dailyLimitEnabled() {
         return this.parentalControlsSessionLimitsEnabled ||
-            this.wellbeingDailyLimitEnabled;
+            this.wellbeingDailyLimitEnabled ||
+            this.wellbeingBedtimeEnabled;
+    }
+
+    /**
+     * Whether the current wellbeing limit is the bedtime schedule.
+     *
+     * @type {boolean}
+     */
+    get bedtimeLimitActive() {
+        if (this.parentalControlsSessionLimitsEnabled ||
+            !this.wellbeingBedtimeEnabled ||
+            this._state === TimeLimitsState.DISABLED)
+            return false;
+
+        const nowSecs = this.getCurrentTime();
+        const [startOfTodaySecs] = this._getStartOfTodaySecs(nowSecs);
+        const bedtimeSecs = this._calculateWellbeingBedtimeSecs(startOfTodaySecs);
+
+        return this.dailyLimitTime === bedtimeSecs;
     }
 
     /**
@@ -1395,6 +1506,14 @@ class TimeLimitsNotificationSource extends GObject.Object {
                         'The computer will lock in %d seconds.',
                         remainingTime
                     ).format(remainingTime);
+                } else if (this._manager.bedtimeLimitActive) {
+                    remainingTime = Math.floor(timeoutLimit / 60);
+                    titleText = Gettext.ngettext(
+                        'Bedtime in %d Minute',
+                        'Bedtime in %d Minutes',
+                        remainingTime
+                    ).format(remainingTime);
+                    bodyText = _('Your bedtime is approaching');
                 } else {
                     // Bang on time to show this notification.
                     remainingTime = Math.floor(timeoutLimit / 60);
@@ -1424,7 +1543,9 @@ class TimeLimitsNotificationSource extends GObject.Object {
             if (!this._manager.parentalControlsSessionLimitsEnabled &&
                 this._previousState !== TimeLimitsState.LIMIT_REACHED) {
                 this._ensureNotification({
-                    title: _('Screen Time Limit Reached'),
+                    title: this._manager.bedtimeLimitActive
+                        ? _('Time for bed')
+                        : _('Screen Time Limit Reached'),
                     body: _('It’s time to stop using the device'),
                     urgency: MessageTray.Urgency.HIGH,
                 });
