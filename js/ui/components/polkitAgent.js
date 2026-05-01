@@ -41,7 +41,7 @@ const AuthenticationDialog = GObject.registerClass({
 
         this.connect('closed', this._onDialogClosed.bind(this));
 
-        const title = _('Authentication Required');
+        const title = _('Administrative Access Required');
 
         const headerContent = new Dialog.MessageDialogContent({title, description});
         this.contentLayout.add_child(headerContent);
@@ -283,7 +283,7 @@ const AuthenticationDialog = GObject.registerClass({
         // we replace it with our own to allow localization, if it's something
         // else we remove the last colon and any trailing or leading spaces.
         if (request === 'Password:' || request === 'Password: ')
-            this._passwordEntry.hint_text = _('Password');
+            this._passwordEntry.hint_text = _('User Password');
         else
             this._passwordEntry.hint_text = request.replace(/: *$/, '').trim();
 

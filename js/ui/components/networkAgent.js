@@ -766,8 +766,8 @@ class NetworkAgent {
             body = _('A password is required to connect to “%s”').format(connectionSetting.get_id());
             break;
         case 'vpn':
-            title = _('VPN password');
-            body = _('A password is required to connect to “%s”').format(connectionSetting.get_id());
+            title = _('VPN Authentication Required');
+            body = _('A VPN password is required to connect to “%s”').format(connectionSetting.get_id());
             break;
         default:
             log(`Invalid connection type: ${connectionType}`);
