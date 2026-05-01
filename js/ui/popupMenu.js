@@ -10,6 +10,7 @@ import * as Signals from '../misc/signals.js';
 import * as BoxPointer from './boxpointer.js';
 import * as Main from './main.js';
 import * as Params from '../misc/params.js';
+import {ensureActorVisibleInScrollView} from '../misc/animationUtils.js';
 
 /** @enum {number} */
 export const Ornament = {
@@ -203,8 +204,11 @@ export const PopupBaseMenuItem = GObject.registerClass({
             this._active = active;
             if (active) {
                 this.add_style_pseudo_class('selected');
-                if (this.can_focus)
+                if (this.can_focus) {
+                    this._focusFromState = true;
                     this.grab_key_focus();
+                    delete this._focusFromState;
+                }
             } else {
                 this.remove_style_pseudo_class('selected');
                 // Remove the CSS active state if the user press the button and
@@ -968,6 +972,7 @@ export class PopupMenu extends PopupMenuBase {
         this.actor.style_class = 'popup-menu-boxpointer';
 
         this._boxPointer.bin.set_child(this.box);
+
         this.actor.add_style_class_name('popup-menu');
 
         global.focus_manager.add_group(this.actor);
@@ -1103,6 +1108,52 @@ export class PopupMenu extends PopupMenuBase {
         this._systemModalOpenedId = 0;
 
         super.destroy();
+    }
+}
+
+export class PopupScrollMenu extends PopupMenu {
+    constructor(sourceActor, arrowAlignment, arrowSide, scrollViewParams) {
+        super(sourceActor, arrowAlignment, arrowSide);
+
+        const outerBox = this.box;
+        const innerBox = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            x_expand: true,
+            y_expand: true,
+        });
+
+        this._scrollView = new St.ScrollView({
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            style_class: 'vfade',
+            ...scrollViewParams,
+            child: innerBox,
+        });
+
+        outerBox.add_child(this._scrollView);
+        this._boxPointer.bin.set_child(outerBox);
+        this.box = innerBox;
+    }
+
+    open(animate) {
+        if (this.isOpen)
+            return;
+
+        super.open(animate);
+
+        this._focusHandler = global.stage.connect('notify::key-focus', () => {
+            const focusActor = global.stage.key_focus;
+            if (!focusActor._focusFromState)
+                ensureActorVisibleInScrollView(this._scrollView, focusActor);
+        });
+    }
+
+    close(animate) {
+        if (!this.isOpen)
+            return;
+
+        this._focusHandler = global.stage.disconnect(this._focusHandler);
+
+        super.close(animate);
     }
 }
 

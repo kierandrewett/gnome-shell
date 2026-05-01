@@ -497,7 +497,7 @@ export const BoxPointer = GObject.registerClass({
         const sourceBottomRight = this._sourceExtents.get_bottom_right();
         const sourceCenterX = sourceTopLeft.x + sourceContentBox.x1 + (sourceContentBox.x2 - sourceContentBox.x1) * this._sourceAlignment;
         const sourceCenterY = sourceTopLeft.y + sourceContentBox.y1 + (sourceContentBox.y2 - sourceContentBox.y1) * this._sourceAlignment;
-        const [, , natWidth, natHeight] = this.get_preferred_size();
+        const [minWidth, minHeight, natWidth, natHeight] = this.get_preferred_size();
 
         // We also want to keep it onscreen, and separated from the
         // edge by the same distance as the main part of the box is
@@ -555,8 +555,8 @@ export const BoxPointer = GObject.registerClass({
 
             resX = sourceCenterX - (halfMargin + (natWidth - margin) * alignment);
 
-            resX = Math.max(resX, workarea.x + padding);
             resX = Math.min(resX, workarea.x + workarea.width - (padding + natWidth));
+            resX = Math.max(resX, workarea.x + padding);
 
             arrowOrigin = sourceCenterX - resX;
             if (arrowOrigin <= (x1 + (borderRadius + halfBase))) {
@@ -574,8 +574,8 @@ export const BoxPointer = GObject.registerClass({
         case St.Side.RIGHT:
             resY = sourceCenterY - (halfMargin + (natHeight - margin) * alignment);
 
-            resY = Math.max(resY, workarea.y + padding);
             resY = Math.min(resY, workarea.y + workarea.height - (padding + natHeight));
+            resY = Math.max(resY, workarea.y + padding);
 
             arrowOrigin = sourceCenterY - resY;
             if (arrowOrigin <= (y1 + (borderRadius + halfBase))) {
@@ -591,6 +591,57 @@ export const BoxPointer = GObject.registerClass({
         }
 
         this.setArrowOrigin(arrowOrigin);
+
+        // Try to shrink to fit on screen while retaining at least the same
+        // distance from the screen edges as used for placement.
+        // Margins may be used to define larger distances.
+        let [width, height] = allocationBox.get_size();
+
+        const minBoxHeight = minHeight - this.margin_top - this.margin_bottom;
+        const minBoxWidth = minWidth - this.margin_left - this.margin_right;
+
+        const topStop = workarea.y + Math.max(padding, this.margin_top);
+        const bottomStop =
+            workarea.y + workarea.height - Math.max(padding, this.margin_bottom);
+        const leftStop = workarea.x + Math.max(padding, this.margin_left);
+        const rightStop =
+            workarea.x + workarea.width - Math.max(padding, this.margin_right);
+
+        switch (this._arrowSide) {
+        case St.Side.TOP:
+        case St.Side.BOTTOM:
+            if (this._arrowSide === St.Side.TOP) {
+                height = Math.min(height, bottomStop - resY);
+                height = Math.max(height, minBoxHeight);
+            } else {
+                const oldHeight = height;
+                height = Math.min(height, resY + height - topStop);
+                height = Math.max(height, minBoxHeight);
+                resY += oldHeight - height;
+            }
+
+            width = Math.min(width, rightStop - resX);
+            width = Math.max(width, minBoxWidth);
+            break;
+
+        case St.Side.LEFT:
+        case St.Side.RIGHT:
+            if (this._arrowSide === St.Side.LEFT) {
+                width = Math.min(width, rightStop - resX);
+                width = Math.max(width, minBoxWidth);
+            } else {
+                const oldWidth = width;
+                width = Math.min(width, resX + width - leftStop);
+                width = Math.max(width, minBoxWidth);
+                resX += oldWidth - width;
+            }
+
+            height = Math.min(height, bottomStop - resY);
+            height = Math.max(height, minBoxHeight);
+            break;
+        }
+
+        allocationBox.set_size(Math.floor(width), Math.floor(height));
 
         let parent = this.get_parent();
         let success, x, y;
