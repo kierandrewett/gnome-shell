@@ -445,6 +445,7 @@ const ShellMountPasswordDialog = GObject.registerClass({
             this._rememberChoice && this._rememberChoice.checked);
 
         this._workSpinner.play();
+        this._setUIEnabled(false);
         this.emit('response', 1,
             this._passwordEntry.get_text(),
             this._rememberChoice &&
@@ -466,6 +467,30 @@ const ShellMountPasswordDialog = GObject.registerClass({
         this._rememberChoice.can_focus = !useKeyfiles;
         this._keyfilesLabel.visible = useKeyfiles;
         this.setButtons(useKeyfiles ? this._usesKeyfilesButtons : this._defaultButtons);
+    }
+
+    _setUIEnabled(enabled) {
+        this._passwordEntry.reactive = enabled;
+        this._passwordEntry.can_focus = enabled;
+        this._passwordEntry.clutter_text.editable = enabled;
+
+        if (this._pimEntry) {
+            this._pimEntry.reactive = enabled;
+            this._pimEntry.can_focus = enabled;
+            this._pimEntry.clutter_text.editable = enabled;
+        }
+
+        if (!enabled)
+            global.stage.set_key_focus(null);
+
+        const buttons = this.buttonLayout.get_children();
+        buttons.forEach((button, index) => {
+            if (index === 0)
+                return;
+
+            button.reactive = enabled;
+            button.can_focus = enabled;
+        });
     }
 });
 
