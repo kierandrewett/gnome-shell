@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -99,6 +100,7 @@ const AudioDeviceSelectionDialog = GObject.registerClass({
         const box = new St.BoxLayout({
             style_class: 'audio-selection-device-box',
             orientation: Clutter.Orientation.VERTICAL,
+            y_expand: true,
         });
         box.connect('notify::height', () => {
             const laters = global.compositor.get_laters();
@@ -119,6 +121,8 @@ const AudioDeviceSelectionDialog = GObject.registerClass({
             text: this._getDeviceLabel(device),
             x_align: Clutter.ActorAlign.CENTER,
         });
+        label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        label.clutter_text.line_wrap = true;
         box.add_child(label);
 
         const button = new St.Button({
