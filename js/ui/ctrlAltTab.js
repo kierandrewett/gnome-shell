@@ -19,12 +19,6 @@ export const SortGroup = {
 export class CtrlAltTabManager {
     constructor() {
         this._items = [];
-        this.addGroup(global.window_group,
-            _('Windows'),
-            'shell-focus-windows-symbolic', {
-                sortGroup: SortGroup.TOP,
-                focusCallback: this._focusWindows.bind(this),
-            });
     }
 
     addGroup(root, name, icon, params) {
@@ -57,7 +51,7 @@ export class CtrlAltTabManager {
 
     focusGroup(item, timestamp) {
         if (item.focusCallback)
-            item.focusCallback(timestamp);
+            item.focusCallback(timestamp)?.catch?.(logError);
         else
             item.root.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
     }
@@ -66,7 +60,17 @@ export class CtrlAltTabManager {
     // and everything else in between, sorted by X coordinate, so that
     // they will have the same left-to-right ordering in the
     // Ctrl-Alt-Tab dialog as they do onscreen.
-    _sortItems(a, b) {
+    _sortItems(focusGroup, a, b) {
+        if (focusGroup === a.root)
+            return -1;
+        if (focusGroup === b.root)
+            return 1;
+
+        if (a.isFocused?.())
+            return -1;
+        if (b.isFocused?.())
+            return 1;
+
         if (a.sortGroup !== b.sortGroup)
             return a.sortGroup - b.sortGroup;
 
@@ -79,12 +83,24 @@ export class CtrlAltTabManager {
     popup(backward, binding, mask) {
         // Start with the set of focus groups that are currently mapped
         const items = this._items.filter(item => item.proxy.mapped);
+        const display = global.display;
+        const workspaceManager = global.workspace_manager;
+        const activeWorkspace = workspaceManager.get_active_workspace();
+
+        if (Main.sessionMode.hasWindows && !Main.overview.visible &&
+            !!display.get_tab_list(Meta.TabList.WINDOWS, activeWorkspace).length) {
+            items.push({
+                name: _('Windows'),
+                proxy: global.window_group,
+                focusCallback: timestamp => this._focusWindows(timestamp),
+                iconName: 'shell-focus-windows-symbolic',
+                sortGroup: SortGroup.TOP,
+                isFocused: () => !global.stage.key_focus,
+            });
+        }
 
         // And add the windows metacity would show in its Ctrl-Alt-Tab list
         if (Main.sessionMode.hasWindows && !Main.overview.visible) {
-            const display = global.display;
-            const workspaceManager = global.workspace_manager;
-            const activeWorkspace = workspaceManager.get_active_workspace();
             const windows = display.get_tab_list(Meta.TabList.DOCKS,
                 activeWorkspace);
             const windowTracker = Shell.WindowTracker.get_default();
@@ -104,6 +120,7 @@ export class CtrlAltTabManager {
                     focusCallback: timestamp => {
                         Main.activateWindow(windows[i], timestamp);
                     },
+                    isFocused: () => windows[i].has_focus(),
                     iconActor: icon,
                     iconName,
                     sortGroup: SortGroup.MIDDLE,
@@ -114,7 +131,10 @@ export class CtrlAltTabManager {
         if (!items.length)
             return;
 
-        items.sort(this._sortItems.bind(this));
+        const {keyFocus} = global.stage;
+        const focusGroup = keyFocus ? global.focus_manager.get_group(keyFocus) : null;
+
+        items.sort((a, b) => this._sortItems(focusGroup, a, b));
 
         if (!this._popup) {
             this._popup = new CtrlAltTabPopup(items);

@@ -208,20 +208,18 @@ st_focus_manager_remove_group (StFocusManager *manager,
 /**
  * st_focus_manager_get_group:
  * @manager: the #StFocusManager
- * @widget: an #StWidget
+ * @actor: a #ClutterActor
  *
- * Checks if @widget is inside a focus group, and if so, returns
+ * Checks if @actor is inside a focus group, and if so, returns
  * the root of that group.
  *
  * Returns: (transfer none): the focus group root, or %NULL if
- * @widget is not in a focus group
+ * @actor is not in a focus group
  */
 StWidget *
 st_focus_manager_get_group (StFocusManager *manager,
-                            StWidget       *widget)
+                            ClutterActor   *actor)
 {
-  ClutterActor *actor = CLUTTER_ACTOR (widget);
-
   while (actor && !g_hash_table_lookup (manager->groups, actor))
     actor = clutter_actor_get_parent (actor);
 

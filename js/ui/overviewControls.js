@@ -16,6 +16,7 @@ import * as WindowManager from './windowManager.js';
 import * as WorkspaceThumbnail from './workspaceThumbnail.js';
 import * as WorkspacesView from './workspacesView.js';
 
+import {TransientSignalHolder} from '../misc/signalTracker.js';
 import {STARTUP_ANIMATION_TIME} from './layout.js';
 
 export const SMALL_WORKSPACE_RATIO = 0.15;
@@ -307,6 +308,32 @@ export const OverviewAdjustment = GObject.registerClass({
             progress,
         };
     }
+
+    waitForTransitionAsync(trackerObject = null) {
+        if (!trackerObject &&
+            !(trackerObject instanceof Clutter.Actor &&
+            !(trackerObject instanceof TransientSignalHolder)))
+            throw new Error('trackerObject must be a trackable object');
+
+        const transition = this.get_transition('value');
+        if (!transition)
+            return Promise.resolve();
+
+        return new Promise((resolve, reject) => {
+            let destroyID = 0;
+            const stoppedID = transition.connect('stopped', () => {
+                transition.disconnect(stoppedID);
+                trackerObject?.disconnect(destroyID);
+                resolve();
+            });
+
+            destroyID = trackerObject?.connect('destroy', () => {
+                transition.disconnect(stoppedID);
+                trackerObject.disconnect(destroyID);
+                reject(new Error('Tracker object destroyed'));
+            });
+        });
+    }
 });
 
 export const ControlsManager = GObject.registerClass(
@@ -395,10 +422,16 @@ class ControlsManager extends St.Widget {
             _('Apps'),
             'shell-focus-app-grid-symbolic', {
                 proxy: this,
-                focusCallback: () => {
+                focusCallback: async () => {
                     this.dash.showAppsButton.checked = true;
-                    this.appDisplay.navigate_focus(
-                        null, St.DirectionType.TAB_FORWARD, false);
+
+                    try {
+                        await this._stateAdjustment.waitForTransitionAsync(this);
+                        if (this._stateAdjustment.value === ControlsState.APP_GRID) {
+                            this.appDisplay.navigate_focus(null,
+                                St.DirectionType.TAB_FORWARD, false);
+                        }
+                    } catch {}
                 },
             });
 
@@ -407,10 +440,16 @@ class ControlsManager extends St.Widget {
             _('Windows'),
             'shell-focus-windows-symbolic', {
                 proxy: this,
-                focusCallback: () => {
+                focusCallback: async () => {
                     this.dash.showAppsButton.checked = false;
-                    this._workspacesDisplay.navigate_focus(
-                        null, St.DirectionType.TAB_FORWARD, false);
+
+                    try {
+                        await this._stateAdjustment.waitForTransitionAsync(this);
+                        if (this._stateAdjustment.value === ControlsState.WINDOW_PICKER) {
+                            this._workspacesDisplay.navigate_focus(null,
+                                St.DirectionType.TAB_FORWARD, false);
+                        }
+                    } catch {}
                 },
             });
 
