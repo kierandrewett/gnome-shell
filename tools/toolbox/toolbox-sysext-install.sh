@@ -3,11 +3,11 @@
 set -eu
 
 DEFAULT_TOOLBOX=gnome-shell-devel
-CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/gnome-shell-toolbox-tools.conf
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/gnome-shell-toolbox-tools.conf"
 
 usage() {
   cat <<-EOF
-	Usage: $(basename $0) [OPTION…]
+	Usage: $(basename "$0") [OPTION…]
 
 	Extract and install a systemd-sysext extension from a toolbox
 
@@ -27,17 +27,17 @@ die() {
 }
 
 init_sysext() {
-  rm -rf $HOME_SYSEXT_DIR
-  mkdir -p $HOME_SYSEXT_DIR
-  podman cp $TOOLBOX:/var/lib/extensions/$TOOLBOX/. $HOME_SYSEXT_DIR
+  rm -rf "$HOME_SYSEXT_DIR"
+  mkdir -p "$HOME_SYSEXT_DIR"
+  podman cp "${TOOLBOX}:/var/lib/extensions/${TOOLBOX}/." "$HOME_SYSEXT_DIR"
 
-  local ext_dir=$HOME_SYSEXT_DIR/usr/lib/extension-release.d
-  mkdir -p $ext_dir
-  podman cp $TOOLBOX:/etc/os-release $ext_dir/extension-release.$TOOLBOX
+  local ext_dir="$HOME_SYSEXT_DIR/usr/lib/extension-release.d"
+  mkdir -p "$ext_dir"
+  podman cp "${TOOLBOX}:/etc/os-release" "${ext_dir}/extension-release.${TOOLBOX}"
 }
 
 runtime_install_command() {
-  local dest=$(dirname $RUN_SYSEXT_DIR)
+  local dest="$(dirname "$RUN_SYSEXT_DIR")"
 
   echo -n "mkdir -p $dest && "
   echo -n "ln -sf $HOME_SYSEXT_DIR $dest && "
@@ -45,7 +45,7 @@ runtime_install_command() {
 }
 
 system_install_command() {
-  local dest=$(dirname $VAR_SYSEXT_DIR)
+  local dest="$(dirname "$VAR_SYSEXT_DIR")"
   local attr=mode
 
   selinuxenabled 2>/dev/null && attr="$attr,context"
@@ -56,7 +56,7 @@ system_install_command() {
 }
 
 install_command() {
-  if [[ ${PERSISTENT:-0} ]]; then
+  if [[ "${PERSISTENT:-0}" ]]; then
     system_install_command
   else
     runtime_install_command
@@ -71,7 +71,7 @@ sysext_merge_command() {
 
 compile_schemas_command() {
   local schemadir=usr/share/glib-2.0/schemas
-  if [ -d $HOME_SYSEXT_DIR/$schemadir ]
+  if [ -d "${HOME_SYSEXT_DIR}/${schemadir}" ]
   then
     echo -n "$(runtime_install_command) && "
     echo -n "$(sysext_merge_command) && "
@@ -83,7 +83,7 @@ compile_schemas_command() {
 }
 
 relabel_command() {
-  local setfiles=$(which setfiles 2>/dev/null)
+  local setfiles="$(which setfiles 2>/dev/null)"
   if [ -x "$setfiles" ]
   then
     local spec=/etc/selinux/targeted/contexts/files/file_contexts
@@ -95,25 +95,25 @@ relabel_command() {
 
 # load defaults
 if [[ -e "$CONFIG_FILE" ]]; then
-  . $CONFIG_FILE
+  . "$CONFIG_FILE"
 fi
-TOOLBOX=$DEFAULT_TOOLBOX
+TOOLBOX="$DEFAULT_TOOLBOX"
 
 TEMP=$(getopt \
-  --name $(basename $0) \
+  --name "$(basename "$0")" \
   --options 't:h' \
   --longoptions 'toolbox:' \
   --longoptions 'persistent' \
   --longoptions 'help' \
-  -- "$@") || die "Run $(basename $0) --help to see available options"
+  -- "$@") || die "Run $(basename "$0") --help to see available options"
 
 eval set -- "$TEMP"
 unset TEMP
 
 while true; do
-  case $1 in
+  case "$1" in
     -t|--toolbox)
-      TOOLBOX=$2
+      TOOLBOX="$2"
       shift 2
     ;;
 
@@ -134,9 +134,9 @@ while true; do
   esac
 done
 
-HOME_SYSEXT_DIR=$HOME/.local/lib/toolbox-extensions/$TOOLBOX
-RUN_SYSEXT_DIR=/run/extensions/$TOOLBOX
-VAR_SYSEXT_DIR=/var/lib/extensions/$TOOLBOX
+HOME_SYSEXT_DIR="$HOME/.local/lib/toolbox-extensions/$TOOLBOX"
+RUN_SYSEXT_DIR="/run/extensions/$TOOLBOX"
+VAR_SYSEXT_DIR="/var/lib/extensions/$TOOLBOX"
 
 init_sysext
 

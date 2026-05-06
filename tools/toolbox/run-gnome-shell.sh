@@ -4,11 +4,11 @@
 set -e
 
 DEFAULT_TOOLBOX=gnome-shell-devel
-CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/gnome-shell-toolbox-tools.conf
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/gnome-shell-toolbox-tools.conf"
 
 usage() {
   cat <<-EOF
-	Usage: $(basename $0) [OPTION…]
+	Usage: $(basename "$0") [OPTION…]
 
 	Run gnome-shell from a toolbox
 
@@ -50,31 +50,31 @@ should_run_nested() {
 }
 
 has_devkit() {
-  toolbox --container $TOOLBOX run gnome-shell --help | grep -q -- --devkit
+  toolbox --container "$TOOLBOX" run gnome-shell --help | grep -q -- --devkit
 }
 
 has_nested() {
-  toolbox --container $TOOLBOX run gnome-shell --help | grep -q -- --nested
+  toolbox --container "$TOOLBOX" run gnome-shell --help | grep -q -- --nested
 }
 
 # load defaults
 if [[ -e "$CONFIG_FILE" ]]; then
-  . $CONFIG_FILE
+  . "$CONFIG_FILE"
 fi
-TOOLBOX=$DEFAULT_TOOLBOX
+TOOLBOX="$DEFAULT_TOOLBOX"
 
 SHELL_ENV=(XDG_CURRENT_DESKTOP=GNOME)
 SHELL_ARGS=()
 
 # Some host OSes (like NixOS) have a weird $XDG_DATA_DIRS environment variable
 # that breaks GSettings schemas. Make sure it is set to something sensible.
-if [[ ! :$XDG_DATA_DIRS: =~ :/usr/share/?: ]]
+if [[ ! ":${XDG_DATA_DIRS}:" =~ :/usr/share/?: ]]
 then
-  SHELL_ENV+=(XDG_DATA_DIRS=$XDG_DATA_DIRS:/usr/share/)
+  SHELL_ENV+=("XDG_DATA_DIRS=${XDG_DATA_DIRS}:/usr/share/")
 fi
 
 TEMP=$(getopt \
- --name $(basename $0) \
+ --name "$(basename "$0")" \
  --options '20t:vh' \
  --longoptions 'toolbox:' \
  --longoptions 'classic' \
@@ -89,15 +89,15 @@ TEMP=$(getopt \
  --longoptions 'force-animations' \
  --longoptions 'version' \
  --longoptions 'help' \
- -- "$@") || die "Run $(basename $0) --help to see available options"
+ -- "$@") || die "Run $(basename "$0") --help to see available options"
 
 eval set -- "$TEMP"
 unset TEMP
 
 while true; do
-  case $1 in
+  case "$1" in
     -t|--toolbox)
-      TOOLBOX=$2
+      TOOLBOX="$2"
       shift 2
     ;;
 
@@ -130,7 +130,7 @@ while true; do
     ;;
 
     --locale)
-      SHELL_ENV+=(LANG=$(find_locale $2))
+      SHELL_ENV+=("LANG=$(find_locale "$2")")
       shift 2
     ;;
 
@@ -148,7 +148,7 @@ while true; do
     ;;
 
     --unsafe-mode|--force-animations|--version)
-      SHELL_ARGS+=($1)
+      SHELL_ARGS+=("$1")
       shift
     ;;
 
@@ -176,5 +176,5 @@ else
   SHELL_ARGS+=( --wayland )
 fi
 
-toolbox --container $TOOLBOX run \
+toolbox --container "$TOOLBOX" run \
   env "${SHELL_ENV[@]}" dbus-run-session $GDB gnome-shell "${SHELL_ARGS[@]}"
