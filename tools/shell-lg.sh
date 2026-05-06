@@ -56,9 +56,13 @@ eval_javascript_in_gnome_shell() {
   return 0
 }
 
+hex_encode() {
+  echo -n "$1" | hexdump -v -e '/1 "%02x"'
+}
+
 eval_javascript_in_looking_glass() {
   # encode the text so we can side-step complicated escaping rules
-  ENCODED_TEXT="$(echo -n "$1" | hexdump -v -e '/1 "%02x"')"
+  ENCODED_TEXT="$(hex_encode "$1")"
 
   eval_javascript_in_gnome_shell "
   const GLib = imports.gi.GLib;
@@ -173,7 +177,7 @@ check_for_unsafe_mode() {
 }
 
 eval_autocomplete_javascript() {
-  ENCODED_TEXT="$(echo -n "$1" | hexdump -v -e '/1 "%02x"')"
+  ENCODED_TEXT="$(hex_encode "$1")"
   OUTPUT="$(eval_javascript_in_gnome_shell '
   const AsyncFunction = async function () {}.constructor;
 
