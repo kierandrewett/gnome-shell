@@ -46,7 +46,7 @@ find_locale() {
 }
 
 should_run_nested() {
-  [[ "$XDG_SESSION_TYPE" != "tty" ]] && [ "$HEADLESS" != 0 ]
+  [ "$XDG_SESSION_TYPE" != "tty" ] && [ "$HEADLESS" != 0 ]
 }
 
 has_devkit() {
@@ -58,7 +58,7 @@ has_nested() {
 }
 
 # load defaults
-if [[ -e "$CONFIG_FILE" ]]; then
+if [ -e "$CONFIG_FILE" ]; then
   . "$CONFIG_FILE"
 fi
 TOOLBOX="$DEFAULT_TOOLBOX"

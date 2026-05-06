@@ -139,7 +139,7 @@ ask_user_for_input() {
 
   [ "$STATUS" != 0 ] && exit
 
-  if [ "$input_buffer" = "quit" -o "$input_buffer" = "q" -o "$input_buffer" = "exit" ]; then
+  if [ "$input_buffer" = "quit" ] || [ "$input_buffer" = "q" ] || [ "$input_buffer" = "exit" ]; then
     exit
   fi
 

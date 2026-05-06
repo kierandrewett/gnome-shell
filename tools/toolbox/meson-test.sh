@@ -41,13 +41,13 @@ die() {
 find_toplevel() {
   while true; do
     grep -qs '\<project\>' meson.build && break
-    [[ "$(pwd)" -ef / ]] && die "Error: No meson toplevel found"
+    [ "$(pwd)" -ef / ] && die "Error: No meson toplevel found"
     cd ..
   done
 }
 
 # load defaults
-if [[ -e "$CONFIG_FILE" ]]; then
+if [ -e "$CONFIG_FILE" ]; then
   . "$CONFIG_FILE"
 fi
 TOOLBOX="$DEFAULT_TOOLBOX"

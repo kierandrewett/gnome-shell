@@ -94,7 +94,7 @@ relabel_command() {
 }
 
 # load defaults
-if [[ -e "$CONFIG_FILE" ]]; then
+if [ -e "$CONFIG_FILE" ]; then
   . "$CONFIG_FILE"
 fi
 TOOLBOX="$DEFAULT_TOOLBOX"

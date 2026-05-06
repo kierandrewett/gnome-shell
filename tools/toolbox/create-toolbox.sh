@@ -45,7 +45,7 @@ install_extra_packages() {
   pkgs+=( ${LOCALES[@]/#/glibc-langpack-} )
   [ "$SETUP_CLASSIC" != 0 ] && pkgs+=( gnome-menus )
 
-  [[ "${#pkgs[@]}" -gt 0 ]] &&
+  [ "${#pkgs[@]}" -gt 0 ] &&
     toolbox_run su -c "dnf install -y ${pkgs[*]}"
   true
 }

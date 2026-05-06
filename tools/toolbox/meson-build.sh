@@ -33,13 +33,13 @@ die() {
 find_toplevel() {
   while true; do
     grep -qs '\<project\>' meson.build && break
-    [[ "$(pwd)" -ef / ]] && die "Error: No meson toplevel found"
+    [ "$(pwd)" -ef / ] && die "Error: No meson toplevel found"
     cd ..
   done
 }
 
 setup_command() {
-  if [[ "${#MESON_OPTIONS[*]}" -gt 0 && -d "$BUILD_DIR" ]]; then
+  if [ "${#MESON_OPTIONS[*]}" -gt 0 ] && [ -d "$BUILD_DIR" ]; then
     RECONFIGURE=--reconfigure
   fi
 
@@ -54,11 +54,11 @@ install_command() {
   local destdir="${BUILD_SYSEXT:+/var/lib/extensions/$TOOLBOX}"
 
   local install_deps=.gitlab-ci/install-common-dependencies.sh
-  if [[ "$BUILD_SYSEXT" && -x "$install_deps" ]]; then
+  if [ "$BUILD_SYSEXT" != 0 ] && [ -x "$install_deps" ]; then
     echo -n "$install_deps --destdir $destdir && "
   fi
 
-  if [[ "$destdir" || ! "$RUN_DIST" ]]; then
+  if [ -n "$destdir" ] || [ "$RUN_DIST" = 0 ]; then
     echo -n "sudo meson install -C $BUILD_DIR ${destdir:+--destdir=$destdir}"
   else
     echo -n :
@@ -74,7 +74,7 @@ dist_command() {
 }
 
 # load defaults
-if [[ -e "$CONFIG_FILE" ]]; then
+if [ -e "$CONFIG_FILE" ]; then
   . "$CONFIG_FILE"
 fi
 TOOLBOX="$DEFAULT_TOOLBOX"
