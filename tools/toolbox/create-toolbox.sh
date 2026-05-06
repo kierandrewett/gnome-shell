@@ -43,7 +43,7 @@ install_extra_packages() {
   local -a pkgs
 
   pkgs+=( ${LOCALES[@]/#/glibc-langpack-} )
-  [[ "$SETUP_CLASSIC" ]] && pkgs+=( gnome-menus )
+  [ "$SETUP_CLASSIC" != 0 ] && pkgs+=( gnome-menus )
 
   [[ "${#pkgs[@]}" > 0 ]] &&
     toolbox_run su -c "dnf install -y ${pkgs[*]}"
@@ -161,7 +161,7 @@ done
 TAG="${VERSION:-main}"
 
 if podman container exists "$NAME"; then
-  [[ "$REPLACE" ]] ||
+  [ "$REPLACE" != 0 ] ||
     die "Container $NAME already exists and --replace was not specified"
   toolbox rm --force "$NAME"
 fi
@@ -171,8 +171,8 @@ podman pull "${TOOLBOX_IMAGE}:${TAG}"
 toolbox create --image "${TOOLBOX_IMAGE}:${TAG}" "$NAME"
 install_extra_packages
 
-[[ "$SKIP_MUTTER" ]] || toolbox_run update-mutter
+[ "$SKIP_MUTTER" != 0 ] || toolbox_run update-mutter
 
-[[ "$SETUP_CLASSIC" ]] && setup_classic
-[[ "$SETUP_BUILDER" ]] && create_builder_config
-[[ "$SET_DEFAULT" ]] && set_default
+[ "$SETUP_CLASSIC" != 0 ] && setup_classic
+[ "$SETUP_BUILDER" != 0 ] && create_builder_config
+[ "$SET_DEFAULT" != 0 ] && set_default

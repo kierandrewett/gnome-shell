@@ -66,7 +66,7 @@ install_command() {
 }
 
 dist_command() {
-  if [[ $RUN_DIST ]]; then
+  if [ "$RUN_DIST" != 0 ]; then
     echo -n "meson dist -C $BUILD_DIR --include-subprojects"
   else
     echo -n :

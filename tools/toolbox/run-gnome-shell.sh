@@ -46,7 +46,7 @@ find_locale() {
 }
 
 should_run_nested() {
-  [[ "$XDG_SESSION_TYPE" != "tty" ]] && [[ ! "$HEADLESS" ]]
+  [[ "$XDG_SESSION_TYPE" != "tty" ]] && [ "$HEADLESS" != 0 ]
 }
 
 has_devkit() {
