@@ -39,7 +39,7 @@ find_toplevel() {
 }
 
 setup_command() {
-  if [[ "${#MESON_OPTIONS[*]}" > 0 && -d "$BUILD_DIR" ]]; then
+  if [[ "${#MESON_OPTIONS[*]}" -gt 0 && -d "$BUILD_DIR" ]]; then
     RECONFIGURE=--reconfigure
   fi
 
