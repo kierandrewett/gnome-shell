@@ -139,9 +139,10 @@ ask_user_for_input() {
 
   [ "$STATUS" != 0 ] && exit
 
-  if [ "$input_buffer" = "quit" ] || [ "$input_buffer" = "q" ] || [ "$input_buffer" = "exit" ]; then
-    exit
-  fi
+  case "$input_buffer" in
+    quit|q|exit) exit;;
+    *) ;;
+  esac
 
   # Save input to history
   history -s "$input_buffer"
@@ -209,18 +210,20 @@ autocomplete() {
   COMPLETIONS="$(echo "$RESULT" | jq '.completions[]' | sed 's/\"//g')"
   ATTR_HEAD="$(echo "$RESULT" | jq '.attrHead' | sed 's/\"//g')"
   N_COMPLETIONS="$(echo "$COMPLETIONS" | wc -w)"
-  if [ "$N_COMPLETIONS" = 0 ]; then
-    return
-  elif [ "$N_COMPLETIONS" = 1 ]; then
-    TO_ADD="$(echo "$COMPLETIONS" | sed "s/$ATTR_HEAD//")"
-    READLINE_LINE+="$TO_ADD"
-    (( READLINE_POINT += $(echo "$TO_ADD" | wc -c) ))
-  else
-    tput rc
-    echo
-    echo "$COMPLETIONS" | pr -T -2 -o 4
-    ask_user_for_input
-  fi
+  case "$N_COMPLETIONS" in
+    0) return;;
+    1)
+      TO_ADD="$(echo "$COMPLETIONS" | sed "s/$ATTR_HEAD//")"
+      READLINE_LINE+="$TO_ADD"
+      (( READLINE_POINT += $(echo "$TO_ADD" | wc -c) ))
+      ;;
+    *)
+      tput rc
+      echo
+      echo "$COMPLETIONS" | pr -T -2 -o 4
+      ask_user_for_input
+      ;;
+  esac
 }
 
 inspect() {
