@@ -56,7 +56,7 @@ system_install_command() {
 }
 
 install_command() {
-  if [[ "${PERSISTENT:-0}" ]]; then
+  if [ "${PERSISTENT:-0}" != 0 ]; then
     system_install_command
   else
     runtime_install_command
