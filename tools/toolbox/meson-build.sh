@@ -30,6 +30,10 @@ die() {
   exit 1
 }
 
+shellquote () {
+  printf '%q' "$1"
+}
+
 find_toplevel() {
   while true; do
     grep -qs '\<project\>' meson.build && break
@@ -43,11 +47,11 @@ setup_command() {
     RECONFIGURE=--reconfigure
   fi
 
-  echo -n "meson setup --prefix=/usr $RECONFIGURE $WIPE ${MESON_OPTIONS[*]} $BUILD_DIR"
+  echo -n "meson setup --prefix=/usr $RECONFIGURE $WIPE ${MESON_OPTIONS[*]} $(shellquote "$BUILD_DIR")"
 }
 
 compile_command() {
-  echo -n "meson compile -C $BUILD_DIR"
+  echo -n "meson compile -C $(shellquote "$BUILD_DIR")"
 }
 
 install_command() {
@@ -55,11 +59,12 @@ install_command() {
 
   local install_deps=.gitlab-ci/install-common-dependencies.sh
   if [ "$BUILD_SYSEXT" != 0 ] && [ -x "$install_deps" ]; then
-    echo -n "$install_deps --destdir $destdir && "
+    echo -n "$(shellquote "$install_deps") --destdir $(shellquote "$destdir") && "
   fi
 
   if [ -n "$destdir" ] || [ "$RUN_DIST" = 0 ]; then
-    echo -n "sudo meson install -C $BUILD_DIR ${destdir:+--destdir=$destdir}"
+    destdir="$(shellquote "$destdir")"
+    echo -n "sudo meson install -C $(shellquote "$BUILD_DIR") ${destdir:+--destdir=$destdir}"
   else
     echo -n :
   fi
@@ -67,7 +72,7 @@ install_command() {
 
 dist_command() {
   if [ "$RUN_DIST" != 0 ]; then
-    echo -n "meson dist -C $BUILD_DIR --include-subprojects"
+    echo -n "meson dist -C $(shellquote "$BUILD_DIR") --include-subprojects"
   else
     echo -n :
   fi

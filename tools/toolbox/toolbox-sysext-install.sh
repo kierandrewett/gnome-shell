@@ -26,6 +26,10 @@ die() {
   exit 1
 }
 
+shellquote () {
+  printf '%q' "$1"
+}
+
 init_sysext() {
   rm -rf "$HOME_SYSEXT_DIR"
   mkdir -p "$HOME_SYSEXT_DIR"
@@ -38,21 +42,22 @@ init_sysext() {
 
 runtime_install_command() {
   local dest="$(dirname "$RUN_SYSEXT_DIR")"
-
+  dest="$(shellquote "$dest")"
   echo -n "mkdir -p $dest && "
-  echo -n "ln -sf $HOME_SYSEXT_DIR $dest && "
-  echo -n "rm -fr $VAR_SYSEXT_DIR"
+  echo -n "ln -sf $(shellquote "$HOME_SYSEXT_DIR") $dest && "
+  echo -n "rm -fr $(shellquote "$VAR_SYSEXT_DIR")"
 }
 
 system_install_command() {
   local dest="$(dirname "$VAR_SYSEXT_DIR")"
+  dest="$(shellquote "$dest")"
   local attr=mode
 
   selinuxenabled 2>/dev/null && attr="$attr,context"
 
   echo -n "mkdir -p $dest && "
-  echo -n "cp -r --preserve=$attr $HOME_SYSEXT_DIR $dest && "
-  echo -n "rm -fr $RUN_SYSEXT_DIR"
+  echo -n "cp -r --preserve=$attr $(shellquote "$HOME_SYSEXT_DIR") $dest && "
+  echo -n "rm -fr $(shellquote "$RUN_SYSEXT_DIR")"
 }
 
 install_command() {
@@ -75,8 +80,8 @@ compile_schemas_command() {
   then
     echo -n "$(runtime_install_command) && "
     echo -n "$(sysext_merge_command) && "
-    echo -n "glib-compile-schemas --targetdir $HOME_SYSEXT_DIR/$schemadir /$schemadir 2>/dev/null && "
-    echo -n "chown $(id -un):$(id -gn) $HOME_SYSEXT_DIR/$schemadir/gschemas.compiled"
+    echo -n "glib-compile-schemas --targetdir $(shellquote "${HOME_SYSEXT_DIR}/${schemadir}") $(shellquote "/$schemadir") 2>/dev/null && "
+    echo -n "chown $(shellquote "$(id -un):$(id -gn)") $(shellquote "${HOME_SYSEXT_DIR}/${schemadir}/gschemas.compiled")"
   else
     echo -n :
   fi
@@ -87,7 +92,8 @@ relabel_command() {
   if [ -x "$setfiles" ]
   then
     local spec=/etc/selinux/targeted/contexts/files/file_contexts
-    echo -n "$setfiles -F -r $HOME_SYSEXT_DIR $spec $HOME_SYSEXT_DIR/usr"
+    spec="$(shellquote "$spec")"
+    echo -n "$(shellquote "$setfiles") -F -r $(shellquote "$HOME_SYSEXT_DIR") $spec $(shellquote "${HOME_SYSEXT_DIR}/usr")"
   else
     echo -n :
   fi
