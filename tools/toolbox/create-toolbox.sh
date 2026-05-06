@@ -161,8 +161,10 @@ done
 TAG="${VERSION:-main}"
 
 if podman container exists "$NAME"; then
-  [ "$REPLACE" != 0 ] ||
+  if [ "$REPLACE" = 0 ]
+  then
     die "Container $NAME already exists and --replace was not specified"
+  fi
   toolbox rm --force "$NAME"
 fi
 
@@ -171,8 +173,22 @@ podman pull "${TOOLBOX_IMAGE}:${TAG}"
 toolbox create --image "${TOOLBOX_IMAGE}:${TAG}" "$NAME"
 install_extra_packages
 
-[ "$SKIP_MUTTER" != 0 ] || toolbox_run update-mutter
+if [ "$SKIP_MUTTER" = 0 ]
+then
+  toolbox_run update-mutter
+fi
 
-[ "$SETUP_CLASSIC" != 0 ] && setup_classic
-[ "$SETUP_BUILDER" != 0 ] && create_builder_config
-[ "$SET_DEFAULT" != 0 ] && set_default
+if [ "$SETUP_CLASSIC" != 0 ]
+then
+  setup_classic
+fi
+
+if [ "$SETUP_BUILDER" != 0 ]
+then
+  create_builder_config
+fi
+
+if [ "$SET_DEFAULT" != 0 ]
+then
+  set_default
+fi
