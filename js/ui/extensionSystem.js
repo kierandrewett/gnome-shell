@@ -783,6 +783,29 @@ export class ExtensionManager extends Signals.EventEmitter {
         }
     }
 
+    disableAllExtensionsSync() {
+        // Extensions are disabled in the reverse order
+        // from when they were enabled.
+        const extensionsToDisable = [...this._extensionOrder];
+        extensionsToDisable.reverse();
+
+        extensionsToDisable.forEach(uuid => {
+            const extension = this.lookup(uuid);
+            if (extension?.state !== ExtensionState.ACTIVE)
+                return;
+
+            this._changeExtensionState(extension, ExtensionState.DEACTIVATING);
+            this._disableExtension(extension);
+
+            const orderIdx = this._extensionOrder.indexOf(uuid);
+            if (orderIdx >= 0)
+                this._extensionOrder.splice(orderIdx, 1);
+
+            if (extension.state !== ExtensionState.ERROR)
+                this._changeExtensionState(extension, ExtensionState.INACTIVE);
+        });
+    }
+
     async _sessionUpdated() {
         // Take care of added or removed sessionMode extensions
         await this._onEnabledExtensionsChanged();
