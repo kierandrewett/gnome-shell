@@ -180,6 +180,16 @@ export class ExtensionManager extends Signals.EventEmitter {
         return false;
     }
 
+    _disableExtension(extension) {
+        try {
+            extension.stateObj.disable();
+        } catch (e) {
+            this.logExtensionError(extension.uuid, e);
+        }
+
+        this._unloadExtensionStylesheet(extension);
+    }
+
     async _callExtensionDisable(uuid) {
         const extension = this.lookup(uuid);
         if (!extension)
@@ -212,13 +222,7 @@ export class ExtensionManager extends Signals.EventEmitter {
             }
         }
 
-        try {
-            extension.stateObj.disable();
-        } catch (e) {
-            this.logExtensionError(uuid, e);
-        }
-
-        this._unloadExtensionStylesheet(extension);
+        this._disableExtension(extension);
 
         for (let i = 0; i < order.length; i++) {
             const otherUuid = order[i];
