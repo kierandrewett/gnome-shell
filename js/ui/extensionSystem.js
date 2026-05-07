@@ -615,7 +615,7 @@ export class ExtensionManager extends Signals.EventEmitter {
 
         // Disable enabled extensions first to avoid
         // the "rebasing" done in _callExtensionDisable...
-        this._disableAllExtensions();
+        await this._disableAllExtensions();
 
         // ...and then reload and enable extensions in the correct order again.
         const extensionsToReload = [...this._extensions.values()].sort((a, b) => {
