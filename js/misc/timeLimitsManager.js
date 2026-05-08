@@ -201,7 +201,10 @@ export const TimeLimitsManager = GObject.registerClass({
         this._timerChildProxy = this._timerChildProxyFactory.new();
 
         this._timerChildProxy.connectSignal('EstimatedTimesChanged',
-            () => this._updateEstimatedTimes().catch(logError));
+            () => {
+                if (this._parentalControlsManager.sessionLimitsEnabled())
+                    this._updateEstimatedTimes().catch(logError);
+            });
 
         this._settingsFactory = settingsFactory ?? {
             new: Gio.Settings.new,
