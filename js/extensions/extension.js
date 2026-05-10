@@ -20,6 +20,9 @@ export class Extension extends ExtensionBase {
     disable() {
     }
 
+    uninstall() {
+    }
+
     /**
      * Open the extension's preferences window
      */
