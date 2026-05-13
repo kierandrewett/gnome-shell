@@ -894,9 +894,9 @@ export const Dash = GObject.registerClass({
         if (this._emptyDropTarget)
             pos = 0; // always insert at the start when dash is empty
         else if (this.text_direction === Clutter.TextDirection.RTL)
-            pos = numChildren - Math.floor(x * numChildren / boxWidth);
+            pos = numChildren - Math.floor(x * (numChildren + 1) / boxWidth);
         else
-            pos = Math.floor(x * numChildren / boxWidth);
+            pos = Math.floor(x * (numChildren + 1) / boxWidth);
 
         // Put the placeholder after the last favorite if we are not
         // in the favorites zone
