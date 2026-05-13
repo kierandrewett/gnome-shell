@@ -118,7 +118,7 @@ function _sessionUpdated() {
         _loadDefaultStylesheet();
 
     wm.allowKeybinding('overlay-key',
-        Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
+        Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP);
 
     wm.allowKeybinding('locate-pointer-key', Shell.ActionMode.ALL);
 
