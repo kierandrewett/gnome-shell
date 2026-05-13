@@ -217,6 +217,9 @@ class ActivitiesButton extends PanelMenu.Button {
             () => this.remove_style_pseudo_class('checked'),
             this);
 
+        // Setup helpful tooltip
+        this.setLabelText(_('Click/tap to open an overview of windows and workspaces,\nor scroll to switch between workspaces.'));
+
         this._xdndTimeOut = 0;
 
         this._clickGesture = new Clutter.ClickGesture();
@@ -294,6 +297,8 @@ class QuickSettings extends PanelMenu.Button {
         this.add_child(this._indicators);
 
         this.setMenu(new QuickSettingsMenu(this, N_QUICK_SETTINGS_COLUMNS));
+
+        this.setLabelText(_('Access and change settings'));
 
         this._setupIndicators().catch(error =>
             logError(error, 'Failed to setup quick settings'));
