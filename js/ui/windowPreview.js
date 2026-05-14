@@ -603,7 +603,7 @@ export const WindowPreview = GObject.registerClass({
         super.vfunc_key_focus_out();
 
         if (global.stage.get_grab_actor() !== this._closeButton)
-            this.hideOverlay(true);
+            this.showOverlay(false);
     }
 
     vfunc_key_press_event(event) {
