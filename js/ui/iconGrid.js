@@ -2,7 +2,6 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
-import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Params from '../misc/params.js';
@@ -30,7 +29,7 @@ export const DragLocation = {
 };
 
 export const BaseIcon = GObject.registerClass(
-class BaseIcon extends Shell.SquareBin {
+class BaseIcon extends St.Bin {
     _init(label, params) {
         params = Params.parse(params, {
             createIcon: null,
