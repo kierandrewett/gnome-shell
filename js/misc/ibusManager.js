@@ -73,7 +73,7 @@ class IBusManager extends Signals.EventEmitter {
 
         this._ibus = IBus.Bus.new_async();
         this._ibus.connect('connected', this._onConnected.bind(this));
-        this._ibus.connect('disconnected', this._clear.bind(this));
+        this._ibus.connect('disconnected', this._onDisconnected.bind(this));
         // Need to set this to get 'global-engine-changed' emitions
         this._ibus.set_watch_ibus_signal(true);
         this._ibus.connect('global-engine-changed', this._engineChanged.bind(this));
@@ -102,16 +102,13 @@ class IBusManager extends Signals.EventEmitter {
             this._spawn([]);
     }
 
-    _tryAppendEnv(env, varname) {
-        const value = GLib.getenv(varname);
-        if (value)
-            env.push(`${varname}=${value}`);
-    }
-
     _spawn(extraArgs = []) {
         try {
             const cmdLine = ['ibus-daemon', '--panel', 'disable', ...extraArgs];
-            const launchContext = global.create_app_launch_context(0, -1);
+            const timestamp = 0;
+            const undefinedWorkspace = -1;
+            const launchContext = global.create_app_launch_context(timestamp,
+                undefinedWorkspace);
             const env = launchContext.get_environment();
             // Use DO_NOT_REAP_CHILD to avoid adouble-fork internally
             // since ibus-daemon refuses to start with init as its parent.
@@ -128,18 +125,16 @@ class IBusManager extends Signals.EventEmitter {
         }
     }
 
-    async restartDaemon(extraArgs = []) {
-        const isSystemdService = await this._ibusSystemdServiceExists();
-        if (!isSystemdService)
-            this._spawn(['-r', ...extraArgs]);
+    restartDaemon(extraArgs = []) {
+        if (this._ibusIsSystemdService)
+            return;
+        const requiredRestartParameter = '-r';
+        const args = extraArgs.includes(requiredRestartParameter)
+            ? extraArgs : [requiredRestartParameter, ...extraArgs];
+        this._queueSpawn(args);
     }
 
     _clear() {
-        if (this._cancellable) {
-            this._cancellable.cancel();
-            this._cancellable = null;
-        }
-
         if (this._preloadEnginesId) {
             GLib.source_remove(this._preloadEnginesId);
             this._preloadEnginesId = 0;
@@ -158,36 +153,47 @@ class IBusManager extends Signals.EventEmitter {
         this.emit('ready', false);
     }
 
-    _onConnected() {
-        this._cancellable = new Gio.Cancellable();
-        this._initEngines();
-        this._initPanelService();
-    }
-
-    async _initEngines() {
-        try {
-            const enginesList =
-                await this._ibus.list_engines_async(-1, this._cancellable);
-            for (let i = 0; i < enginesList.length; ++i) {
-                const name = enginesList[i].get_name();
-                this._engines.set(name, enginesList[i]);
-            }
+    async _onConnected() {
+        const cancellable = new Gio.Cancellable();
+        cancellable.connect(this._clear.bind(this));
+        this._cancellable?.cancel();
+        this._cancellable = cancellable;
+        await Promise.all([
+            this._initEngines(cancellable),
+            this._initPanelService(cancellable),
+        ])
+        .then(() => {
             this._updateReadiness();
-        } catch (e) {
-            if (logErrorUnlessCancelled(e))
+            this._getActiveEngineProperies(cancellable);
+        })
+        .catch(e => {
+            if (logErrorUnlessCancelled(e)) {
                 this._clear();
+                this._cancellable = null;
+            }
+        });
+    }
+
+    _onDisconnected() {
+        this._cancellable?.cancel();
+        this._cancellable = null;
+    }
+
+    async _initEngines(cancellable) {
+        const defaultTimeout = -1;
+        const enginesList =
+            await this._ibus.list_engines_async(defaultTimeout, cancellable);
+
+        for (let i = 0; i < enginesList.length; ++i) {
+            const name = enginesList[i].get_name();
+            this._engines.set(name, enginesList[i]);
         }
     }
 
-    async _initPanelService() {
-        try {
-            await this._ibus.request_name_async(IBus.SERVICE_PANEL,
-                IBus.BusNameFlag.REPLACE_EXISTING, -1, this._cancellable);
-        } catch (e) {
-            if (logErrorUnlessCancelled(e))
-                this._clear();
-            return;
-        }
+    async _initPanelService(cancellable) {
+        const defaultTimeout = -1;
+        await this._ibus.request_name_async(IBus.SERVICE_PANEL,
+            IBus.BusNameFlag.REPLACE_EXISTING, defaultTimeout, cancellable);
 
         this._panelService = new IBus.PanelService({
             connection: this._ibus.get_connection(),
@@ -215,12 +221,14 @@ class IBusManager extends Signals.EventEmitter {
             this._panelService.connect('set-content-type', this._setContentType.bind(this));
         } catch {
         }
-        this._updateReadiness();
+    }
 
+    async _getActiveEngineProperies(cancellable) {
         try {
+            const defaultTimeout = -1;
             // If an engine is already active we need to get its properties
             const engine =
-                await this._ibus.get_global_engine_async(-1, this._cancellable);
+                await this._ibus.get_global_engine_async(defaultTimeout, cancellable);
             this._engineChanged(this._ibus, engine.get_name());
         } catch {
         }
@@ -278,11 +286,11 @@ class IBusManager extends Signals.EventEmitter {
         // while this._ibusSources == null on a lock screen.
         if (!this._ready)
             return;
-
+        const cancellable = this._cancellable;
         try {
             await this._ibus.set_global_engine_async(id,
                 this._MAX_INPUT_SOURCE_ACTIVATION_TIME,
-                this._cancellable);
+                cancellable);
         } catch (e) {
             if (!logErrorUnlessCancelled(e))
                 return;
@@ -328,6 +336,8 @@ class IBusManager extends Signals.EventEmitter {
             this._preloadEnginesId = 0;
         }
 
+        const cancellable = this._cancellable;
+        const defaultTimeout = -1;
         this._preloadEnginesId =
             GLib.timeout_add_seconds_once(
                 GLib.PRIORITY_DEFAULT,
@@ -335,8 +345,8 @@ class IBusManager extends Signals.EventEmitter {
                 () => {
                     this._ibus.preload_engines_async(
                         ids,
-                        -1,
-                        this._cancellable,
+                        defaultTimeout,
+                        cancellable,
                         null);
                     this._preloadEnginesId = 0;
                 });
