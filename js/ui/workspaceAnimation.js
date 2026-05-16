@@ -14,6 +14,8 @@ import * as Main from './main.js';
 export const WINDOW_ANIMATION_TIME = 250;
 export const WORKSPACE_SPACING = 100;
 
+const WORKSPACE_BUMP_RANGE = 0.1;
+
 export const BaseWorkspaceGroup = GObject.registerClass(
 class BaseWorkspaceGroup extends Clutter.Actor {
     constructor(workspace, monitor, movingWindow) {
@@ -517,7 +519,7 @@ export class WorkspaceAnimationController {
 
         this._switchData.baseMonitorGroup = monitorGroup;
 
-        tracker.confirmSwipe(baseDistance, points, progress, cancelProgress);
+        tracker.confirmSwipe(baseDistance, points, progress, cancelProgress, WORKSPACE_BUMP_RANGE);
     }
 
     _switchWorkspaceUpdate(tracker, progress) {
