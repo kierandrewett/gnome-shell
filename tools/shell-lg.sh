@@ -10,12 +10,12 @@ init_terminal() {
 
   # Scroll enough for the prompt in case we're at the
   # bottom of the screen
-  for i in $(seq 1 $PROMPT_LINES); do
+  for i in $(seq 1 "$PROMPT_LINES"); do
     echo
   done
 
   # Move cursor to the top of the room we just made
-  tput cuu $((PROMPT_LINES + 1))
+  tput cuu "$((PROMPT_LINES + 1))"
 
   # Save cursor position
   tput sc
@@ -37,7 +37,7 @@ restore_terminal() {
 }
 
 eval_javascript_in_gnome_shell() {
-  json=$(mktemp)
+  json="$(mktemp)"
   busctl call --user --json=short               \
     org.gnome.Shell                   \
     /org/gnome/Shell                  \
@@ -56,9 +56,13 @@ eval_javascript_in_gnome_shell() {
   return 0
 }
 
+hex_encode() {
+  echo -n "$1" | hexdump -v -e '/1 "%02x"'
+}
+
 eval_javascript_in_looking_glass() {
   # encode the text so we can side-step complicated escaping rules
-  ENCODED_TEXT=$(echo -n "$1" | hexdump -v -e '/1 "%02x"')
+  ENCODED_TEXT="$(hex_encode "$1")"
 
   eval_javascript_in_gnome_shell "
   const GLib = imports.gi.GLib;
@@ -76,13 +80,13 @@ eval_javascript_in_looking_glass() {
     });
   " > /dev/null
 
-  if [ $? -ne 0 ]; then
+  if [ "$?" -ne 0 ]; then
     return
   fi
 
   sleep .250
 
-  OUTPUT=$(echo -e $(eval_javascript_in_gnome_shell 'Main.lookingGlass._lastEncodedResult;' | sed 's/\([[:xdigit:]][[:xdigit:]]\)/\\x\1/g'))
+  OUTPUT="$(echo -e "$(eval_javascript_in_gnome_shell 'Main.lookingGlass._lastEncodedResult;' | sed 's/\([[:xdigit:]][[:xdigit:]]\)/\\x\1/g')")"
 
   if [ -z "$OUTPUT" ]; then
     echo -e "\e[31mCould not fetch result from call\e[0m" > /dev/stderr
@@ -97,7 +101,7 @@ eval_javascript_in_looking_glass() {
 
 jump_to_prompt() {
   # Move to the bottom of the terminal
-  tput cup $(($(tput lines) - PROMPT_LINES)) 0
+  tput cup "$(($(tput lines) - PROMPT_LINES))" 0
 }
 
 clear_prompt() {
@@ -107,7 +111,7 @@ clear_prompt() {
 
 jump_to_status() {
   # Move to just below the prompt
-  tput cup $(($(tput lines) - PROMPT_LINES + 1)) 0
+  tput cup "$(($(tput lines) - PROMPT_LINES + 1))" 0
 }
 
 clear_status() {
@@ -137,11 +141,12 @@ ask_user_for_input() {
   STATUS="$?"
   tput civis
 
-  [ $STATUS != 0 ] && exit
+  [ "$STATUS" != 0 ] && exit
 
-  if [ "$input_buffer" = "quit" -o "$input_buffer" = "q" -o "$input_buffer" = "exit" ]; then
-    exit
-  fi
+  case "$input_buffer" in
+    quit|q|exit) exit;;
+    *) ;;
+  esac
 
   # Save input to history
   history -s "$input_buffer"
@@ -163,7 +168,7 @@ load_history() {
 }
 
 check_for_unsafe_mode() {
-  unsafe_mode=$(eval_javascript_in_gnome_shell 'global.context.unsafe_mode')
+  unsafe_mode="$(eval_javascript_in_gnome_shell 'global.context.unsafe_mode')"
 
   if [ "$unsafe_mode" != "true" ]; then
     echo -e "Please enable unsafe-mode in the Flags tab of looking glass." > /dev/stderr
@@ -172,8 +177,8 @@ check_for_unsafe_mode() {
 }
 
 eval_autocomplete_javascript() {
-  ENCODED_TEXT=$(echo -n "$1" | hexdump -v -e '/1 "%02x"')
-  OUTPUT=$(eval_javascript_in_gnome_shell '
+  ENCODED_TEXT="$(hex_encode "$1")"
+  OUTPUT="$(eval_javascript_in_gnome_shell '
   const AsyncFunction = async function () {}.constructor;
 
   const command = `
@@ -190,15 +195,15 @@ eval_autocomplete_javascript() {
 
   const commandHeader = '"'"'const {Clutter, Gio, GLib, GObject, Meta, Shell, St} = imports.gi; const Main = await import("resource:///org/gnome/shell/ui/main.js"); const inspect = Main.lookingGlass.inspect.bind(Main.lookingGlass); const it = Main.lookingGlass.getIt(); const r = Main.lookingGlass.getResult.bind(Main.lookingGlass);'"'"';
 
-  const text="'${ENCODED_TEXT}'".replace(/([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const text="'"${ENCODED_TEXT}"'".replace(/([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
   const completions = await JsParse.getCompletions(text, commandHeader, getGlobalState());
   return {
     "completions": completions[0],
     "attrHead": completions[1]
   };`;
 AsyncFunction(command)();
-')
-if [ $? = 1 ]; then
+')"
+if [ "$?" = 1 ]; then
   echo fail
 fi
 echo "$OUTPUT"
@@ -207,20 +212,22 @@ echo "$OUTPUT"
 autocomplete() {
   RESULT="$(eval_autocomplete_javascript "$READLINE_LINE")"
   COMPLETIONS="$(echo "$RESULT" | jq '.completions[]' | sed 's/\"//g')"
-  ATTR_HEAD=$(echo "$RESULT" | jq '.attrHead' | sed 's/\"//g')
-  N_COMPLETIONS=$(echo "$COMPLETIONS" | wc -w)
-  if [ $N_COMPLETIONS = 0 ]; then
-    return
-  elif [ $N_COMPLETIONS = 1 ]; then
-    TO_ADD=$(echo $COMPLETIONS | sed s/$ATTR_HEAD//)
-    READLINE_LINE+="$TO_ADD"
-    (( READLINE_POINT += $(echo "$TO_ADD" | wc -c) ))
-  else
-    tput rc
-    echo
-    echo "$COMPLETIONS" | pr -T -2 -o 4
-    ask_user_for_input
-  fi
+  ATTR_HEAD="$(echo "$RESULT" | jq '.attrHead' | sed 's/\"//g')"
+  N_COMPLETIONS="$(echo "$COMPLETIONS" | wc -w)"
+  case "$N_COMPLETIONS" in
+    0) return;;
+    1)
+      TO_ADD="$(echo "$COMPLETIONS" | sed "s/$ATTR_HEAD//")"
+      READLINE_LINE+="$TO_ADD"
+      (( READLINE_POINT += $(echo "$TO_ADD" | wc -c) ))
+      ;;
+    *)
+      tput rc
+      echo
+      echo "$COMPLETIONS" | pr -T -2 -o 4
+      ask_user_for_input
+      ;;
+  esac
 }
 
 inspect() {
@@ -247,8 +254,8 @@ AsyncFunction(command)();
 '
 
 while sleep .250; do
-  finished=$(eval_javascript_in_gnome_shell 'Main.lookingGlass._inspector? false : true')
-  last_inspection=$(eval_javascript_in_gnome_shell 'Main.lookingGlass._lastInspection' | jq -r)
+  finished="$(eval_javascript_in_gnome_shell 'Main.lookingGlass._inspector? false : true')"
+  last_inspection="$(eval_javascript_in_gnome_shell 'Main.lookingGlass._lastInspection' | jq -r)"
 
   [ "$finished" = "true" ] && break
   [ -n "$last_inspection" ] && break

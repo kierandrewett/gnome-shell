@@ -3,11 +3,11 @@
 set -e
 
 DEFAULT_TOOLBOX=gnome-shell-devel
-CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/gnome-shell-toolbox-tools.conf
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/gnome-shell-toolbox-tools.conf"
 
 usage() {
   cat <<-EOF
-	Usage: $(basename $0) [OPTION…]
+	Usage: $(basename "$0") [OPTION…]
 
 	Build and install a meson project in a toolbox
 
@@ -30,57 +30,62 @@ die() {
   exit 1
 }
 
+shellquote () {
+  printf '%q' "$1"
+}
+
 find_toplevel() {
   while true; do
     grep -qs '\<project\>' meson.build && break
-    [[ $(pwd) -ef / ]] && die "Error: No meson toplevel found"
+    [ "$(pwd)" -ef / ] && die "Error: No meson toplevel found"
     cd ..
   done
 }
 
 setup_command() {
-  if [[ ${#MESON_OPTIONS[*]} > 0 && -d $BUILD_DIR ]]; then
+  if [ "${#MESON_OPTIONS[*]}" -gt 0 ] && [ -d "$BUILD_DIR" ]; then
     RECONFIGURE=--reconfigure
   fi
 
-  echo -n "meson setup --prefix=/usr $RECONFIGURE $WIPE ${MESON_OPTIONS[*]} $BUILD_DIR"
+  echo -n "meson setup --prefix=/usr $RECONFIGURE $WIPE ${MESON_OPTIONS[*]} $(shellquote "$BUILD_DIR")"
 }
 
 compile_command() {
-  echo -n "meson compile -C $BUILD_DIR"
+  echo -n "meson compile -C $(shellquote "$BUILD_DIR")"
 }
 
 install_command() {
-  local destdir=${BUILD_SYSEXT:+/var/lib/extensions/$TOOLBOX}
+  local destdir="${BUILD_SYSEXT:+/var/lib/extensions/$TOOLBOX}"
 
   local install_deps=.gitlab-ci/install-common-dependencies.sh
-  if [[ $BUILD_SYSEXT && -x $install_deps ]]; then
-    echo -n "$install_deps --destdir $destdir && "
+  if [ "$BUILD_SYSEXT" != 0 ] && [ -x "$install_deps" ]; then
+    echo -n "$(shellquote "$install_deps") --destdir $(shellquote "$destdir") && "
   fi
 
-  if [[ $destdir || ! $RUN_DIST ]]; then
-    echo -n "sudo meson install -C $BUILD_DIR ${destdir:+--destdir=$destdir}"
+  if [ -n "$destdir" ] || [ "$RUN_DIST" = 0 ]; then
+    destdir="$(shellquote "$destdir")"
+    echo -n "sudo meson install -C $(shellquote "$BUILD_DIR") ${destdir:+--destdir=$destdir}"
   else
     echo -n :
   fi
 }
 
 dist_command() {
-  if [[ $RUN_DIST ]]; then
-    echo -n "meson dist -C $BUILD_DIR --include-subprojects"
+  if [ "$RUN_DIST" != 0 ]; then
+    echo -n "meson dist -C $(shellquote "$BUILD_DIR") --include-subprojects"
   else
     echo -n :
   fi
 }
 
 # load defaults
-if [[ -e "$CONFIG_FILE" ]]; then
-  . $CONFIG_FILE
+if [ -e "$CONFIG_FILE" ]; then
+  . "$CONFIG_FILE"
 fi
-TOOLBOX=$DEFAULT_TOOLBOX
+TOOLBOX="$DEFAULT_TOOLBOX"
 
 TEMP=$(getopt \
-  --name $(basename $0) \
+  --name "$(basename "$0")" \
   --options 't:D:h' \
   --longoptions 'toolbox:' \
   --longoptions 'dist' \
@@ -88,7 +93,7 @@ TEMP=$(getopt \
   --longoptions 'wipe' \
   --longoptions 'sysext' \
   --longoptions 'help' \
-  -- "$@") || die "Run $(basename $0) --help to see available options"
+  -- "$@") || die "Run $(basename "$0") --help to see available options"
 
 eval set -- "$TEMP"
 unset TEMP
@@ -96,9 +101,9 @@ unset TEMP
 MESON_OPTIONS=()
 
 while true; do
-  case $1 in
+  case "$1" in
     -t|--toolbox)
-      TOOLBOX=$2
+      TOOLBOX="$2"
       shift 2
     ;;
 
@@ -139,11 +144,11 @@ while true; do
   esac
 done
 
-BUILD_DIR=_build-$TOOLBOX
+BUILD_DIR="_build-$TOOLBOX"
 
 find_toplevel
 
-toolbox run --container $TOOLBOX sh -c "
+toolbox run --container "$TOOLBOX" sh -c "
   $(setup_command) &&
   $(compile_command) &&
   $(install_command) &&
