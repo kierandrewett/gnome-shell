@@ -29,11 +29,11 @@ typedef struct {
   ClutterActor *actor;
 } ShellTrayManagerChild;
 
-enum {
-  PROP_0,
+typedef enum {
+  PROP_BG_COLOR = 1,
+} ShellTrayManagerProps;
 
-  PROP_BG_COLOR
-};
+static GParamSpec *props[PROP_BG_COLOR + 1] = { NULL, };
 
 /* Signals */
 enum
@@ -81,7 +81,7 @@ shell_tray_manager_set_property(GObject         *object,
 {
   ShellTrayManager *manager = SHELL_TRAY_MANAGER (object);
 
-  switch (prop_id)
+  switch ((ShellTrayManagerProps) prop_id)
     {
     case PROP_BG_COLOR:
       {
@@ -91,9 +91,6 @@ shell_tray_manager_set_property(GObject         *object,
         else
           manager->bg_color = default_color;
       }
-      break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
       break;
     }
 }
@@ -106,13 +103,10 @@ shell_tray_manager_get_property(GObject         *object,
 {
   ShellTrayManager *manager = SHELL_TRAY_MANAGER (object);
 
-  switch (prop_id)
+  switch ((ShellTrayManagerProps) prop_id)
     {
     case PROP_BG_COLOR:
       g_value_set_boxed (value, &manager->bg_color);
-      break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
       break;
     }
 }
@@ -163,11 +157,11 @@ shell_tray_manager_class_init (ShellTrayManagerClass *klass)
    * iterate through the icons, reset the background pixmap, and
    * call na_tray_child_force_redraw()
    */
-  g_object_class_install_property (gobject_class,
-                                   PROP_BG_COLOR,
-                                   g_param_spec_boxed ("bg-color", NULL, NULL,
-                                                       COGL_TYPE_COLOR,
-                                                       G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_NAME));
+  props[PROP_BG_COLOR] = g_param_spec_boxed ("bg-color", NULL, NULL,
+                                             COGL_TYPE_COLOR,
+                                             G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_NAME);
+
+  g_object_class_install_properties (gobject_class, G_N_ELEMENTS (props), props);
 }
 
 ShellTrayManager *

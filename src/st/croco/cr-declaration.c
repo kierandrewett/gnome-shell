@@ -21,6 +21,8 @@
  * See COPYRIGHTS file for copyright information.
  */
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wswitch-enum"
 
 #include <string.h>
 #include "cr-declaration.h"
@@ -37,7 +39,7 @@
  * dump:
  *@a_this: the current instance of #CRDeclaration.
  *@a_fp: the destination file pointer.
- *@a_indent: the number of indentation white char. 
+ *@a_indent: the number of indentation white char.
  *
  *Dumps (serializes) one css declaration to a file.
  */
@@ -51,8 +53,7 @@ dump (CRDeclaration const * a_this, FILE * a_fp, glong a_indent)
         str = (guchar *) cr_declaration_to_string (a_this, a_indent);
         if (str) {
                 fprintf (a_fp, "%s", str);
-                g_free (str);
-                str = NULL;
+                g_clear_pointer (&str, g_free);
         }
 }
 
@@ -508,17 +509,16 @@ cr_declaration_to_string (CRDeclaration const * a_this, gulong a_indent)
 
 	stringue = g_string_new (NULL);
 
-	if (a_this->property 
+	if (a_this->property
 	    && a_this->property->stryng
 	    && a_this->property->stryng->str) {
 		str = g_strndup (a_this->property->stryng->str,
 				 a_this->property->stryng->len);
 		if (str) {
-			cr_utils_dump_n_chars2 (' ', stringue, 
+			cr_utils_dump_n_chars2 (' ', stringue,
 						a_indent);
 			g_string_append (stringue, str);
-			g_free (str);
-			str = NULL;
+			g_clear_pointer (&str, g_free);
 		} else
                         goto error;
 
@@ -665,7 +665,7 @@ cr_declaration_nr_props (CRDeclaration const * a_this)
  *
  *Use an index to get a CRDeclaration from the declaration list.
  *
- *Returns #CRDeclaration at position itemnr, 
+ *Returns #CRDeclaration at position itemnr,
  *if itemnr > number of declarations - 1,
  *it will return NULL.
  */
@@ -701,11 +701,11 @@ cr_declaration_get_by_prop_name (CRDeclaration * a_this,
         g_return_val_if_fail (a_prop, NULL);
 
         for (cur = a_this; cur; cur = cur->next) {
-		if (cur->property 
+		if (cur->property
 		    && cur->property->stryng
 		    && cur->property->stryng->str) {
-			if (!strcmp (cur->property->stryng->str, 
-				     (const char *) a_prop)) {
+			if (strcmp (cur->property->stryng->str,
+				     (const char *) a_prop) == 0) {
 				return cur;
 			}
 		}
@@ -777,8 +777,7 @@ cr_declaration_destroy (CRDeclaration * a_this)
          * Meanwhile, free each property/value pair contained in the list.
          */
         for (; cur; cur = cur->prev) {
-                g_free (cur->next);
-                cur->next = NULL;
+                g_clear_pointer (&cur->next, g_free);
 
                 if (cur->property) {
                         cr_string_destroy (cur->property);
@@ -793,3 +792,5 @@ cr_declaration_destroy (CRDeclaration * a_this)
 
         g_free (a_this);
 }
+
+#pragma GCC diagnostic pop

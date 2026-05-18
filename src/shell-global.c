@@ -98,10 +98,8 @@ struct _ShellGlobal {
   gboolean force_animations;
 };
 
-enum {
-  PROP_0,
-
-  PROP_SESSION_MODE,
+typedef enum {
+  PROP_SESSION_MODE = 1,
   PROP_BACKEND,
   PROP_CONTEXT,
   PROP_DISPLAY,
@@ -122,11 +120,9 @@ enum {
   PROP_SWITCHEROO_CONTROL,
   PROP_FORCE_ANIMATIONS,
   PROP_AUTOMATION_SCRIPT,
+} ShellGlobalProps;
 
-  N_PROPS
-};
-
-static GParamSpec *props[N_PROPS] = { NULL, };
+static GParamSpec *props[PROP_AUTOMATION_SCRIPT + 1] = { NULL, };
 
 /* Signals */
 enum
@@ -220,7 +216,7 @@ shell_global_set_property(GObject         *object,
 {
   ShellGlobal *global = SHELL_GLOBAL (object);
 
-  switch (prop_id)
+  switch ((ShellGlobalProps) prop_id)
     {
     case PROP_SESSION_MODE:
       g_clear_pointer (&global->session_mode, g_free);
@@ -238,8 +234,53 @@ shell_global_set_property(GObject         *object,
     case PROP_AUTOMATION_SCRIPT:
       g_set_object (&global->automation_script, g_value_get_object (value));
       break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
+    case PROP_BACKEND:
+      g_assert_not_reached ();
+      break;
+    case PROP_CONTEXT:
+      g_assert_not_reached ();
+      break;
+    case PROP_DISPLAY:
+      g_assert_not_reached ();
+      break;
+    case PROP_COMPOSITOR:
+      g_assert_not_reached ();
+      break;
+    case PROP_WORKSPACE_MANAGER:
+      g_assert_not_reached ();
+      break;
+    case PROP_SCREEN_WIDTH:
+      g_assert_not_reached ();
+      break;
+    case PROP_SCREEN_HEIGHT:
+      g_assert_not_reached ();
+      break;
+    case PROP_STAGE:
+      g_assert_not_reached ();
+      break;
+    case PROP_WINDOW_GROUP:
+      g_assert_not_reached ();
+      break;
+    case PROP_TOP_WINDOW_GROUP:
+      g_assert_not_reached ();
+      break;
+    case PROP_WINDOW_MANAGER:
+      g_assert_not_reached ();
+      break;
+    case PROP_SETTINGS:
+      g_assert_not_reached ();
+      break;
+    case PROP_DATADIR:
+      g_assert_not_reached ();
+      break;
+    case PROP_USERDATADIR:
+      g_assert_not_reached ();
+      break;
+    case PROP_FOCUS_MANAGER:
+      g_assert_not_reached ();
+      break;
+    case PROP_SWITCHEROO_CONTROL:
+      g_assert_not_reached ();
       break;
     }
 }
@@ -252,7 +293,7 @@ shell_global_get_property(GObject         *object,
 {
   ShellGlobal *global = SHELL_GLOBAL (object);
 
-  switch (prop_id)
+  switch ((ShellGlobalProps) prop_id)
     {
     case PROP_SESSION_MODE:
       g_value_set_string (value, shell_global_get_session_mode (global));
@@ -317,9 +358,6 @@ shell_global_get_property(GObject         *object,
       break;
     case PROP_AUTOMATION_SCRIPT:
       g_value_set_object (value, global->automation_script);
-      break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
       break;
     }
 }
@@ -631,7 +669,7 @@ shell_global_class_init (ShellGlobalClass *klass)
                          G_TYPE_FILE,
                          G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
 
-  g_object_class_install_properties (gobject_class, N_PROPS, props);
+  g_object_class_install_properties (gobject_class, G_N_ELEMENTS (props), props);
 }
 
 /*

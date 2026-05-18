@@ -21,6 +21,9 @@
  * See COPYRIGHTS file for copyright information.
  */
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wswitch-enum"
+
 #include <string.h>
 #include <glib.h>
 #include "cr-simple-sel.h"
@@ -134,8 +137,7 @@ cr_simple_sel_to_string (CRSimpleSel const * a_this)
                                 }
 
                                 g_string_append (str_buf, (const gchar *) str);
-                                g_free (str);
-                                str = NULL;
+                                g_clear_pointer (&str, g_free);
                         }
                 }
 
@@ -145,8 +147,7 @@ cr_simple_sel_to_string (CRSimpleSel const * a_this)
                         tmp_str = cr_additional_sel_to_string (cur->add_sel);
                         if (tmp_str) {
                                 g_string_append (str_buf, (const gchar *) tmp_str);
-                                g_free (tmp_str);
-                                tmp_str = NULL;
+                                g_clear_pointer (&tmp_str, g_free);
                         }
                 }
         }
@@ -175,8 +176,7 @@ cr_simple_sel_one_to_string (CRSimpleSel const * a_this)
 
                 if (str) {
                         g_string_append_printf (str_buf, "%s", str);
-                        g_free (str);
-                        str = NULL;
+                        g_clear_pointer (&str, g_free);
                 }
         }
 
@@ -187,8 +187,7 @@ cr_simple_sel_one_to_string (CRSimpleSel const * a_this)
                 if (tmp_str) {
                         g_string_append_printf
                                 (str_buf, "%s", tmp_str);
-                        g_free (tmp_str);
-                        tmp_str = NULL;
+                        g_clear_pointer (&tmp_str, g_free);
                 }
         }
 
@@ -222,8 +221,7 @@ cr_simple_sel_dump (CRSimpleSel const * a_this, FILE * a_fp)
                 tmp_str = cr_simple_sel_to_string (a_this);
                 if (tmp_str) {
                         fprintf (a_fp, "%s", tmp_str);
-                        g_free (tmp_str);
-                        tmp_str = NULL;
+                        g_clear_pointer (&tmp_str, g_free);
                 }
         }
 
@@ -254,7 +252,7 @@ cr_simple_sel_compute_specificity (CRSimpleSel * a_this)
         for (cur_sel = a_this; cur_sel; cur_sel = cur_sel->next) {
                 if (cur_sel->type_mask & TYPE_SELECTOR) {
                         c++;    /*hmmh, is this a new language ? */
-                } else if (!cur_sel->name 
+                } else if (!cur_sel->name
                            || !cur_sel->name->stryng
                            || !cur_sel->name->stryng->str) {
                         if (cur_sel->add_sel->type ==
@@ -319,3 +317,5 @@ cr_simple_sel_destroy (CRSimpleSel * a_this)
 
         g_free (a_this);
 }
+
+#pragma GCC diagnostic pop

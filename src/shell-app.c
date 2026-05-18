@@ -86,20 +86,16 @@ struct _ShellApp
   char *name_collation_key;
 };
 
-enum {
-  PROP_0,
-
-  PROP_STATE,
+typedef enum {
+  PROP_STATE = 1,
   PROP_BUSY,
   PROP_ID,
   PROP_ACTION_GROUP,
   PROP_ICON,
   PROP_APP_INFO,
+} ShellAppProps;
 
-  N_PROPS
-};
-
-static GParamSpec *props[N_PROPS] = { NULL, };
+static GParamSpec *props[PROP_APP_INFO + 1] = { NULL, };
 
 enum {
   WINDOWS_CHANGED,
@@ -121,7 +117,7 @@ shell_app_get_property (GObject    *gobject,
 {
   ShellApp *app = SHELL_APP (gobject);
 
-  switch (prop_id)
+  switch ((ShellAppProps) prop_id)
     {
     case PROP_STATE:
       g_value_set_enum (value, app->state);
@@ -142,9 +138,6 @@ shell_app_get_property (GObject    *gobject,
       if (app->info)
         g_value_set_object (value, app->info);
       break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (gobject, prop_id, pspec);
-      break;
     }
 }
 
@@ -156,13 +149,25 @@ shell_app_set_property (GObject      *gobject,
 {
   ShellApp *app = SHELL_APP (gobject);
 
-  switch (prop_id)
+  switch ((ShellAppProps) prop_id)
     {
     case PROP_APP_INFO:
       _shell_app_set_app_info (app, g_value_get_object (value));
       break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (gobject, prop_id, pspec);
+    case PROP_STATE:
+      g_assert_not_reached ();
+      break;
+    case PROP_BUSY:
+      g_assert_not_reached ();
+      break;
+    case PROP_ID:
+      g_assert_not_reached ();
+      break;
+    case PROP_ACTION_GROUP:
+      g_assert_not_reached ();
+      break;
+    case PROP_ICON:
+      g_assert_not_reached ();
       break;
     }
 }
@@ -1870,5 +1875,5 @@ shell_app_class_init(ShellAppClass *klass)
                          G_TYPE_DESKTOP_APP_INFO,
                          G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
 
-  g_object_class_install_properties (gobject_class, N_PROPS, props);
+  g_object_class_install_properties (gobject_class, G_N_ELEMENTS (props), props);
 }

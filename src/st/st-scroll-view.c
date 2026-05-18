@@ -94,10 +94,8 @@ struct _StScrollViewPrivate
 
 G_DEFINE_TYPE_WITH_PRIVATE (StScrollView, st_scroll_view, ST_TYPE_WIDGET)
 
-enum {
-  PROP_0,
-
-  PROP_CHILD,
+typedef enum {
+  PROP_CHILD = 1,
   PROP_HADJUSTMENT,
   PROP_VADJUSTMENT,
   PROP_HSCROLLBAR_POLICY,
@@ -106,11 +104,9 @@ enum {
   PROP_VSCROLLBAR_VISIBLE,
   PROP_MOUSE_SCROLL,
   PROP_OVERLAY_SCROLLBARS,
+} StScrollViewProps;
 
-  N_PROPS
-};
-
-static GParamSpec *props[N_PROPS] = { NULL, };
+static GParamSpec *props[PROP_OVERLAY_SCROLLBARS + 1] = { NULL, };
 
 static void
 st_scroll_view_get_property (GObject    *object,
@@ -121,7 +117,7 @@ st_scroll_view_get_property (GObject    *object,
   StScrollViewPrivate *priv =
     st_scroll_view_get_instance_private (ST_SCROLL_VIEW (object));
 
-  switch (property_id)
+  switch ((StScrollViewProps) property_id)
     {
     case PROP_CHILD:
       g_value_set_object (value, priv->child);
@@ -150,8 +146,6 @@ st_scroll_view_get_property (GObject    *object,
     case PROP_OVERLAY_SCROLLBARS:
       g_value_set_boolean (value, priv->overlay_scrollbars);
       break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
     }
 }
 
@@ -208,7 +202,7 @@ st_scroll_view_set_property (GObject      *object,
   StScrollView *self = ST_SCROLL_VIEW (object);
   StScrollViewPrivate *priv = st_scroll_view_get_instance_private (self);
 
-  switch (property_id)
+  switch ((StScrollViewProps) property_id)
     {
     case PROP_CHILD:
       st_scroll_view_set_child (self, g_value_get_object (value));
@@ -231,8 +225,18 @@ st_scroll_view_set_property (GObject      *object,
                                  priv->hscrollbar_policy,
                                  g_value_get_enum (value));
       break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+    case PROP_HADJUSTMENT:
+      g_assert_not_reached ();
+      break;
+    case PROP_VADJUSTMENT:
+      g_assert_not_reached ();
+      break;
+    case PROP_HSCROLLBAR_VISIBLE:
+      g_assert_not_reached ();
+      break;
+    case PROP_VSCROLLBAR_VISIBLE:
+      g_assert_not_reached ();
+      break;
     }
 }
 
@@ -943,7 +947,7 @@ st_scroll_view_class_init (StScrollViewClass *klass)
                           FALSE,
                           ST_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY);
 
-  g_object_class_install_properties (object_class, N_PROPS, props);
+  g_object_class_install_properties (object_class, G_N_ELEMENTS (props), props);
 }
 
 static void
