@@ -131,20 +131,13 @@ class UserWidgetLabel extends St.Widget {
         const availWidth = box.x2 - box.x1;
         const availHeight = box.y2 - box.y1;
 
-        const [, , natRealNameWidth] = this._realNameLabel.get_preferred_size();
-
         const childBox = new Clutter.ActorBox();
 
-        let hiddenLabel;
-        if (natRealNameWidth <= availWidth) {
-            this._currentLabel = this._realNameLabel;
-            hiddenLabel = this._userNameLabel;
-        } else {
-            this._currentLabel = this._userNameLabel;
-            hiddenLabel = this._realNameLabel;
-        }
+        // Set real user name as title for box
+        this._currentLabel = this._realNameLabel;
         this.label_actor = this._currentLabel;
 
+        const hiddenLabel = this._userNameLabel;
         hiddenLabel.allocate(childBox);
 
         childBox.set_size(availWidth, availHeight);
