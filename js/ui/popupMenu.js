@@ -953,6 +953,15 @@ export class PopupMenuBase extends Signals.EventEmitter {
 
         Main.sessionMode.disconnectObject(this);
     }
+
+    grabFocusWhenUsingKeyboard() {
+        switch (Clutter.get_current_event()?.type()) {
+        case Clutter.EventType.KEY_PRESS:
+        case Clutter.EventType.KEY_RELEASE:
+            this.actor.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            break;
+        }
+    }
 }
 
 export class PopupMenu extends PopupMenuBase {
@@ -1076,6 +1085,7 @@ export class PopupMenu extends PopupMenuBase {
             this.sourceActor?.get_parent().queue_relayout();
 
         this.emit('open-state-changed', true);
+        this.grabFocusWhenUsingKeyboard();
     }
 
     close(animate) {
@@ -1230,6 +1240,7 @@ export class PopupSubMenu extends PopupMenuBase {
             duration,
             mode: Clutter.AnimationMode.EASE_OUT_EXPO,
         });
+        this.grabFocusWhenUsingKeyboard();
     }
 
     close(animate) {

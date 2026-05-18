@@ -486,6 +486,7 @@ class QuickToggleMenu extends PopupMenu.PopupMenuBase {
             },
         });
         this.emit('open-state-changed', true);
+        this.grabFocusWhenUsingKeyboard();
     }
 
     close(animate) {
