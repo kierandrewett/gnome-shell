@@ -45,18 +45,6 @@ const EndSessionDialogIface = loadInterfaceXML('org.gnome.SessionManager.EndSess
 const logoutDialogContent = {
     subjectWithUser: C_('title', 'Log Out %s'),
     subject: C_('title', 'Log Out'),
-    descriptionWithUser(user, seconds) {
-        return ngettext(
-            '%s will be logged out automatically in %d second',
-            '%s will be logged out automatically in %d seconds',
-            seconds).format(user, seconds);
-    },
-    description(seconds) {
-        return ngettext(
-            'You will be logged out automatically in %d second',
-            'You will be logged out automatically in %d seconds',
-            seconds).format(seconds);
-    },
     showBatteryWarning: false,
     confirmButtons: [{
         signal: 'ConfirmedLogout',
@@ -68,12 +56,6 @@ const logoutDialogContent = {
 const shutdownDialogContent = {
     subject: C_('title', 'Power Off'),
     subjectWithUpdates: C_('title', 'Install Updates & Power Off'),
-    description(seconds) {
-        return ngettext(
-            'The system will power off automatically in %d second',
-            'The system will power off automatically in %d seconds',
-            seconds).format(seconds);
-    },
     checkBoxText: C_('checkbox', 'Install pending software updates'),
     showBatteryWarning: true,
     confirmButtons: [{
@@ -87,12 +69,6 @@ const shutdownDialogContent = {
 const restartDialogContent = {
     subject: C_('title', 'Restart'),
     subjectWithUpdates: C_('title', 'Install Updates & Restart'),
-    description(seconds) {
-        return ngettext(
-            'The system will restart automatically in %d second',
-            'The system will restart automatically in %d seconds',
-            seconds).format(seconds);
-    },
     checkBoxText: C_('checkbox', 'Install pending software updates'),
     showBatteryWarning: true,
     confirmButtons: [{
@@ -106,12 +82,6 @@ const restartDialogContent = {
 const restartUpdateDialogContent = {
 
     subject: C_('title', 'Restart & Install Updates'),
-    description(seconds) {
-        return ngettext(
-            'The system will automatically restart and install updates in %d second',
-            'The system will automatically restart and install updates in %d seconds',
-            seconds).format(seconds);
-    },
     showBatteryWarning: true,
     confirmButtons: [{
         signal: 'ConfirmedReboot',
@@ -167,31 +137,6 @@ function findAppFromInhibitor(inhibitor) {
     return Shell.AppSystem.get_default().lookup_heuristic_basename(desktopFile);
 }
 
-// The logout timer only shows updates every 10 seconds
-// until the last 10 seconds, then it shows updates every
-// second.  This function takes a given time and returns
-// what we should show to the user for that time.
-function _roundSecondsToInterval(totalSeconds, secondsLeft, interval) {
-    let time;
-
-    time = Math.ceil(secondsLeft);
-
-    // Final count down is in decrements of 1
-    if (time <= interval)
-        return time;
-
-    // Round up higher than last displayable time interval
-    time += interval - 1;
-
-    // Then round down to that time interval
-    if (time > totalSeconds)
-        time = Math.ceil(totalSeconds);
-    else
-        time -= time % interval;
-
-    return time;
-}
-
 function _setCheckBoxLabel(checkBox, text) {
     const label = checkBox.getLabelActor();
 
@@ -238,7 +183,6 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
             });
 
         this._secondsLeft = 0;
-        this._totalSecondsToStayOpen = 0;
         this._applications = [];
         this._sessions = [];
         this._capturedEventId = 0;
@@ -343,28 +287,17 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
 
         this._batteryWarning.visible = this._shouldShowLowBatteryWarning(dialogContent);
 
-        let description;
-        const displayTime = _roundSecondsToInterval(
-            this._totalSecondsToStayOpen, this._secondsLeft, 10);
-
         if (this._user.is_loaded) {
             const realName = this._user.get_real_name();
 
             if (realName != null) {
                 if (dialogContent.subjectWithUser)
                     subject = dialogContent.subjectWithUser.format(realName);
-
-                if (dialogContent.descriptionWithUser)
-                    description = dialogContent.descriptionWithUser(realName, displayTime);
             }
         }
 
-        // Fall back to regular description
-        if (!description)
-            description = dialogContent.description(displayTime);
 
         this._messageDialogContent.title = subject;
-        this._messageDialogContent.description = description;
 
         const hasApplications = this._applications.length > 0;
         const hasSessions = this._sessions.length > 0;
@@ -454,7 +387,6 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
     }
 
     cancel() {
-        this._stopTimer();
         this._stopAltCapture();
         this._dbusImpl.emit_signal('Canceled', null);
         this.close();
@@ -496,7 +428,6 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
         }
 
         this._fadeOutDialog();
-        this._stopTimer();
         this._stopAltCapture();
         this._dbusImpl.emit_signal(signal, null);
     }
@@ -533,39 +464,6 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
         } catch (error) {
             log(error.message);
         }
-    }
-
-    _startTimer() {
-        const startTime = GLib.get_monotonic_time();
-        this._secondsLeft = this._totalSecondsToStayOpen;
-
-        this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-            const currentTime = GLib.get_monotonic_time();
-            const secondsElapsed = (currentTime - startTime) / 1000000;
-
-            this._secondsLeft = this._totalSecondsToStayOpen - secondsElapsed;
-            if (this._secondsLeft > 0) {
-                this._sync();
-                return GLib.SOURCE_CONTINUE;
-            }
-
-            const dialogContent = DialogContent[this._type];
-            const button = dialogContent.confirmButtons[dialogContent.confirmButtons.length - 1];
-            this._confirm(button.signal).catch(logError);
-            this._timerId = 0;
-
-            return GLib.SOURCE_REMOVE;
-        });
-        GLib.Source.set_name_by_id(this._timerId, '[gnome-shell] this._confirm');
-    }
-
-    _stopTimer() {
-        if (this._timerId > 0) {
-            GLib.source_remove(this._timerId);
-            this._timerId = 0;
-        }
-
-        this._secondsLeft = 0;
     }
 
     _onInhibitorLoaded(inhibitor) {
@@ -664,8 +562,7 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
     }
 
     async OpenAsync(parameters, invocation) {
-        const [type, timestamp_, totalSecondsToStayOpen, inhibitorObjectPaths] = parameters;
-        this._totalSecondsToStayOpen = totalSecondsToStayOpen;
+        const [type, timestamp_, totalSecondsToStayOpen_, inhibitorObjectPaths] = parameters;
         this._type = type;
 
         try {
@@ -727,9 +624,6 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
                 'Cannot grab pointer and keyboard');
             return;
         }
-
-        if (!dialogContent.disableTimer)
-            this._startTimer();
 
         this._sync();
 
