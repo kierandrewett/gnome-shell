@@ -58,7 +58,8 @@ const BtClient = GObject.registerClass({
             const newAdapter = this._client.default_adapter ?? null;
 
             this._adapter = newAdapter;
-            this._deviceNotifyConnected.clear();
+            this._devices.forEach(
+                (dev, path) => this._removeDevicePath(path));
             this.emit('devices-changed');
 
             this.notify('active');
@@ -83,19 +84,19 @@ const BtClient = GObject.registerClass({
 
         this._adapter = null;
 
-        this._deviceNotifyConnected = new Set();
+        this._devices = new Map();
 
         const deviceStore = this._client.get_devices();
         for (let i = 0; i < deviceStore.get_n_items(); i++)
-            this._connectDeviceNotify(deviceStore.get_item(i));
+            this._addDevice(deviceStore.get_item(i));
 
         this._client.connect('device-removed', (c, path) => {
-            this._deviceNotifyConnected.delete(path);
+            this._removeDevicePath(path);
             this.emit('device-removed', path);
             this.emit('devices-changed');
         });
         this._client.connect('device-added', (c, device) => {
-            this._connectDeviceNotify(device);
+            this._addDevice(device);
             this.emit('devices-changed');
         });
     }
@@ -182,18 +183,30 @@ const BtClient = GObject.registerClass({
         });
     }
 
-    _connectDeviceNotify(device) {
+    _addDevice(device) {
         const path = device.get_object_path();
 
-        if (this._deviceNotifyConnected.has(path))
+        if (this._devices.has(path))
             return;
 
-        device.connect('notify::alias', () => this._queueDevicesChanged());
-        device.connect('notify::paired', () => this._queueDevicesChanged());
-        device.connect('notify::trusted', () => this._queueDevicesChanged());
-        device.connect('notify::connected', () => this._queueDevicesChanged());
+        device.connectObject(
+            'notify::alias', () => this._queueDevicesChanged(),
+            'notify::paired', () => this._queueDevicesChanged(),
+            'notify::trusted', () => this._queueDevicesChanged(),
+            'notify::connected', () => this._queueDevicesChanged(),
+            this);
 
-        this._deviceNotifyConnected.add(path);
+        this._devices.set(path, device);
+    }
+
+    _removeDevicePath(path) {
+        const device = this._devices.get(path);
+
+        if (!device)
+            return;
+
+        device.disconnectObject(this);
+        this._devices.delete(path);
     }
 });
 
