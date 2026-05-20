@@ -667,26 +667,28 @@ export const WorkspaceLayout = GObject.registerClass({
         }
 
         let layoutChanged = false;
-        if (!this._layoutFrozen || !this._lastBox) {
-            if (this._needsLayout) {
-                this._layout = this._createBestLayout(this._workarea);
-                this._needsLayout = false;
-                layoutChanged = true;
-            }
-
-            if (layoutChanged || containerAllocationChanged) {
-                this._windowSlotsBox = box.copy();
-                this._windowSlots = this._getWindowSlots(this._windowSlotsBox);
-            }
+        if (this._needsLayout && (!this._layoutFrozen || !this._lastBox)) {
+            this._layout = this._createBestLayout(this._workarea);
+            this._needsLayout = false;
+            layoutChanged = true;
         }
 
-        const slotsScale = box.get_width() / this._windowSlotsBox.get_width();
+        if (layoutChanged || containerAllocationChanged)
+            this._windowSlots = this._getWindowSlots(box.copy());
+
         const workareaX = this._workarea.x;
         const workareaY = this._workarea.y;
         const workareaWidth = this._workarea.width;
         const stateAdjustementValue = this._stateAdjustment.value;
 
         const allocationScale = containerWidth / workareaWidth;
+
+        // Don't scale windows during state transitions to/from the overview.
+        // They will already be scaled by the lerp with the picker layout.
+        const inStateTransition =
+            inSessionTransition && stateAdjustementValue > 0;
+        const workspaceBoxSizeScale = inStateTransition ? 1 : allocationScale;
+        const workspaceBoxCenterScale = (1 - allocationScale) / 2;
 
         const childBox = new Clutter.ActorBox();
 
@@ -696,11 +698,6 @@ export const WorkspaceLayout = GObject.registerClass({
             if (!child.visible)
                 continue;
 
-            x *= slotsScale;
-            y *= slotsScale;
-            width *= slotsScale;
-            height *= slotsScale;
-
             const windowInfo = this._windows.get(child);
 
             let workspaceBoxX, workspaceBoxY;
@@ -709,23 +706,19 @@ export const WorkspaceLayout = GObject.registerClass({
             if (windowInfo.metaWindow.showing_on_its_workspace()) {
                 workspaceBoxX = (child.boundingBox.x - workareaX) * allocationScale;
                 workspaceBoxY = (child.boundingBox.y - workareaY) * allocationScale;
-                workspaceBoxWidth = child.boundingBox.width * allocationScale;
-                workspaceBoxHeight = child.boundingBox.height * allocationScale;
+                workspaceBoxWidth = child.boundingBox.width * workspaceBoxSizeScale;
+                workspaceBoxHeight = child.boundingBox.height * workspaceBoxSizeScale;
+
+                // Keep unscaled windows centered on their scaled position.
+                if (inStateTransition) {
+                    workspaceBoxX -= child.boundingBox.width * workspaceBoxCenterScale;
+                    workspaceBoxY -= child.boundingBox.height * workspaceBoxCenterScale;
+                }
             } else {
                 workspaceBoxX = workareaX * allocationScale;
                 workspaceBoxY = workareaY * allocationScale;
                 workspaceBoxWidth = 0;
                 workspaceBoxHeight = 0;
-            }
-
-            // Don't allow the scaled floating size to drop below
-            // the target layout size.
-            // We only want to apply this when the scaled floating size is
-            // actually larger than the target layout size, that is while
-            // animating between the session and the window picker.
-            if (inSessionTransition) {
-                workspaceBoxWidth = Math.max(workspaceBoxWidth, width);
-                workspaceBoxHeight = Math.max(workspaceBoxHeight, height);
             }
 
             x = Util.lerp(workspaceBoxX, x, stateAdjustementValue);
