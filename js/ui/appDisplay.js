@@ -1378,9 +1378,23 @@ class AppDisplay extends BaseAppView {
     }
 
     _redisplay() {
+        const redundantFolderIds = [];
+
         this._folderIcons.forEach(icon => {
             icon.view._redisplay();
+
+            if (icon.view.getAllItems().length === 0) {
+                redundantFolderIds.push(icon.id);
+                icon.destroy();
+            }
         });
+
+        if (redundantFolderIds.length > 0) {
+            const currentFolders = this._folderSettings.get_strv('folder-children');
+            const nonEmptyFolders = currentFolders.filter(id => !redundantFolderIds.includes(id));
+
+            this._folderSettings.set_strv('folder-children', nonEmptyFolders);
+        }
 
         super._redisplay();
     }
