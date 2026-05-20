@@ -158,6 +158,7 @@ export const AuthPrompt = GObject.registerClass({
         this._mode = mode;
         this._defaultButtonWellActor = null;
         this._cancelledRetries = 0;
+        this._failedAttempts = 0;
 
         let reauthenticationOnly;
         if (this._mode === AuthPromptMode.UNLOCK_ONLY)
@@ -497,10 +498,13 @@ export const AuthPrompt = GObject.registerClass({
 
         if (wasQueryingService) {
             this._queryingService = null;
+            this._failedAttempts++;
             this.clear();
         }
 
-        this.updateSensitivity(canRetry);
+        const shouldFreeze = !canRetry || this._failedAttempts >= this._userVerifier.allowedFailures;
+        this.updateSensitivity(!shouldFreeze);
+
         this.setActorInDefaultButtonWell(null);
 
         if (!canRetry)
@@ -734,6 +738,7 @@ export const AuthPrompt = GObject.registerClass({
     reset() {
         const oldStatus = this.verificationStatus;
         this.verificationStatus = AuthPromptStatus.NOT_VERIFYING;
+        this._failedAttempts = 0;
         this.cancelButton.reactive = this._hasCancelButton;
         this.cancelButton.can_focus = this._hasCancelButton;
         this._preemptiveAnswer = null;
