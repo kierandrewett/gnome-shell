@@ -233,7 +233,7 @@ export class ScreenShield extends Signals.EventEmitter {
         if (aboutToSuspend) {
             this._dialog?.cancel();
             if (this._settings.get_boolean(LOCK_ENABLED_KEY))
-                this.lock(true);
+                this.lock(false);
         } else {
             this._wakeUpScreen();
         }
