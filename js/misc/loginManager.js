@@ -18,39 +18,31 @@ function haveSystemd() {
     return GLib.access('/run/systemd/seats', 0) >= 0;
 }
 
-function versionCompare(required, reference) {
-    required = required.split('.');
-    reference = reference.split('.');
+function haveGdm() {
+    try {
+        const result = Gio.DBus.system.call_sync(
+            'org.freedesktop.DBus',
+            '/org/freedesktop/DBus',
+            'org.freedesktop.DBus',
+            'NameHasOwner',
+            new GLib.Variant('(s)', ['org.gnome.DisplayManager']),
+            new GLib.VariantType('(b)'),
+            Gio.DBusCallFlags.NO_AUTO_START,
+            -1,
+            null);
 
-    for (let i = 0; i < required.length; i++) {
-        const requiredInt = parseInt(required[i]);
-        const referenceInt = parseInt(reference[i]);
-        if (requiredInt !== referenceInt)
-            return requiredInt < referenceInt;
+        const [hasOwner] = result.deepUnpack();
+        return hasOwner;
+    } catch {
+        return false;
     }
-
-    return true;
 }
 
 /**
  * @returns {boolean}
  */
 export function canLock() {
-    try {
-        const params = GLib.Variant.new('(ss)', ['org.gnome.DisplayManager.Manager', 'Version']);
-        const result = Gio.DBus.system.call_sync(
-            'org.gnome.DisplayManager',
-            '/org/gnome/DisplayManager/Manager',
-            'org.freedesktop.DBus.Properties',
-            'Get', params, null,
-            Gio.DBusCallFlags.NONE,
-            -1, null);
-
-        const version = result.deepUnpack()[0].deepUnpack();
-        return haveSystemd() && versionCompare('3.5.91', version);
-    } catch {
-        return false;
-    }
+    return haveSystemd() && haveGdm();
 }
 
 export async function registerSessionWithGDM() {
