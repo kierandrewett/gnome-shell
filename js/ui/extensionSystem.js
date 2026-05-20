@@ -180,6 +180,16 @@ export class ExtensionManager extends Signals.EventEmitter {
         return false;
     }
 
+    _disableExtension(extension) {
+        try {
+            extension.stateObj.disable();
+        } catch (e) {
+            this.logExtensionError(extension.uuid, e);
+        }
+
+        this._unloadExtensionStylesheet(extension);
+    }
+
     async _callExtensionDisable(uuid) {
         const extension = this.lookup(uuid);
         if (!extension)
@@ -212,13 +222,7 @@ export class ExtensionManager extends Signals.EventEmitter {
             }
         }
 
-        try {
-            extension.stateObj.disable();
-        } catch (e) {
-            this.logExtensionError(uuid, e);
-        }
-
-        this._unloadExtensionStylesheet(extension);
+        this._disableExtension(extension);
 
         for (let i = 0; i < order.length; i++) {
             const otherUuid = order[i];
@@ -615,7 +619,7 @@ export class ExtensionManager extends Signals.EventEmitter {
 
         // Disable enabled extensions first to avoid
         // the "rebasing" done in _callExtensionDisable...
-        this._disableAllExtensions();
+        await this._disableAllExtensions();
 
         // ...and then reload and enable extensions in the correct order again.
         const extensionsToReload = [...this._extensions.values()].sort((a, b) => {
@@ -777,6 +781,29 @@ export class ExtensionManager extends Signals.EventEmitter {
             // eslint-disable-next-line no-await-in-loop
             await this._callExtensionDisable(uuid);
         }
+    }
+
+    disableAllExtensionsSync() {
+        // Extensions are disabled in the reverse order
+        // from when they were enabled.
+        const extensionsToDisable = [...this._extensionOrder];
+        extensionsToDisable.reverse();
+
+        extensionsToDisable.forEach(uuid => {
+            const extension = this.lookup(uuid);
+            if (extension?.state !== ExtensionState.ACTIVE)
+                return;
+
+            this._changeExtensionState(extension, ExtensionState.DEACTIVATING);
+            this._disableExtension(extension);
+
+            const orderIdx = this._extensionOrder.indexOf(uuid);
+            if (orderIdx >= 0)
+                this._extensionOrder.splice(orderIdx, 1);
+
+            if (extension.state !== ExtensionState.ERROR)
+                this._changeExtensionState(extension, ExtensionState.INACTIVE);
+        });
     }
 
     async _sessionUpdated() {

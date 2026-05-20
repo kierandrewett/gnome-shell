@@ -215,6 +215,10 @@ async function _initializeUI() {
 
     new AnimationsSettings();
 
+    // Disable extensions as the first thing on shutdown.
+    global.connect('shutdown', () =>
+        extensionManager?.disableAllExtensionsSync());
+
     // Setup the stage hierarchy early
     layoutManager = new Layout.LayoutManager();
 
