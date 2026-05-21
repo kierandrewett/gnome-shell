@@ -99,7 +99,6 @@ export let timeLimitsDispatcher = null;
 export let brightnessManager = null;
 export let brightnessDBus = null;
 
-let _startDate;
 let _defaultCssStylesheet = null;
 let _cssStylesheet = null;
 let _themeResource = null;
@@ -277,6 +276,57 @@ async function _initializeUI() {
         loop.run();
     });
 
+    let Scripting;
+    let perfModule;
+    const {automationScript} = global;
+    if (automationScript) {
+        Scripting = await import('./scripting.js');
+        perfModule = await import(automationScript.get_uri());
+        perfModule.init?.();
+    }
+
+    layoutManager.connect('startup-complete', () => {
+        if (actionMode === Shell.ActionMode.NONE)
+            actionMode = Shell.ActionMode.NORMAL;
+
+        screenShield?.lockIfWasLocked();
+
+        const isUserSession =
+            !sessionMode.isGreeter &&
+            sessionMode.currentMode !== 'initial-setup';
+
+        if (isUserSession) {
+            GLib.log_structured(LOG_DOMAIN, GLib.LogLevelFlags.LEVEL_MESSAGE, {
+                'MESSAGE': `GNOME Shell started at ${new Date()}`,
+                'MESSAGE_ID': GNOMESHELL_STARTED_MESSAGE_ID,
+            });
+        }
+
+        if (!perfModule) {
+            const credentials = new Gio.Credentials();
+            if (credentials.get_unix_user() === 0) {
+                notify(
+                    _('Logged in as a privileged user'),
+                    _('Running a session as a privileged user should be avoided for security reasons. If possible, you should log in as a normal user.'));
+            } else if (sessionMode.showWelcomeDialog) {
+                _handleShowWelcomeScreen();
+            }
+        }
+
+        if (isUserSession)
+            _handleLockScreenWarning();
+
+        LoginManager.registerDisplayWithGDM();
+
+        if (perfModule) {
+            const perfOutput = GLib.getenv('SHELL_PERF_OUTPUT');
+            Scripting.runPerfScript(perfModule, perfOutput);
+        }
+    });
+
+    if (sessionMode.isGreeter && screenShield)
+        layoutManager.connect('startup-prepared', () => screenShield.showDialog());
+
     layoutManager.init();
     overview.init();
 
@@ -316,67 +366,11 @@ async function _initializeUI() {
         global.context.notify_ready();
     });
 
-    _startDate = new Date();
-
     ExtensionDownloader.init();
     extensionManager = new ExtensionSystem.ExtensionManager();
     extensionManager.init();
 
     LoginManager.registerSessionWithGDM();
-
-    if (sessionMode.isGreeter && screenShield) {
-        layoutManager.connect('startup-prepared', () => {
-            screenShield.showDialog();
-        });
-    }
-
-    let Scripting;
-    let perfModule;
-    const {automationScript} = global;
-    if (automationScript) {
-        Scripting = await import('./scripting.js');
-        perfModule = await import(automationScript.get_uri());
-        if (perfModule.init)
-            perfModule.init();
-    }
-
-    layoutManager.connect('startup-complete', () => {
-        if (actionMode === Shell.ActionMode.NONE)
-            actionMode = Shell.ActionMode.NORMAL;
-
-        if (screenShield)
-            screenShield.lockIfWasLocked();
-
-        if (sessionMode.currentMode !== 'gdm' &&
-            sessionMode.currentMode !== 'initial-setup') {
-            GLib.log_structured(LOG_DOMAIN, GLib.LogLevelFlags.LEVEL_MESSAGE, {
-                'MESSAGE': `GNOME Shell started at ${_startDate}`,
-                'MESSAGE_ID': GNOMESHELL_STARTED_MESSAGE_ID,
-            });
-        }
-
-        if (!perfModule) {
-            const credentials = new Gio.Credentials();
-            if (credentials.get_unix_user() === 0) {
-                notify(
-                    _('Logged in as a privileged user'),
-                    _('Running a session as a privileged user should be avoided for security reasons. If possible, you should log in as a normal user.'));
-            } else if (sessionMode.showWelcomeDialog) {
-                _handleShowWelcomeScreen();
-            }
-        }
-
-        if (sessionMode.currentMode !== 'gdm' &&
-            sessionMode.currentMode !== 'initial-setup')
-            _handleLockScreenWarning();
-
-        LoginManager.registerDisplayWithGDM();
-
-        if (perfModule) {
-            const perfOutput = GLib.getenv('SHELL_PERF_OUTPUT');
-            Scripting.runPerfScript(perfModule, perfOutput);
-        }
-    });
 }
 
 function _handleShowWelcomeScreen() {
