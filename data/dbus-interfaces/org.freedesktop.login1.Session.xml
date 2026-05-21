@@ -12,5 +12,10 @@
     <method name="SetLockedHint">
       <arg type="b" direction="in"/>
     </method>
+    <method name="SetBrightness">
+      <arg name="subsystem" direction="in" type="s" />
+      <arg name="name" direction="in" type="s" />
+      <arg name="brightness" direction="in" type="u" />
+    </method>
   </interface>
 </node>
