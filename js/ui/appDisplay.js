@@ -1336,6 +1336,20 @@ class AppDisplay extends BaseAppView {
 
         this._placeholder = null;
 
+        this._moveFocusAfterRefresh = false;
+        this.connect_after('notify::mapped', () => {
+            const firstItem = this._grid.getItemAt(0, 0);
+            if (firstItem !== null) {
+                this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+                this._moveFocusAfterRefresh = false;
+            } else {
+                // the first time the applications list is shown, the list
+                // isn't filled, so we must wait until it is created and only
+                // then move the focus into it.
+                this._moveFocusAfterRefresh = true;
+            }
+        });
+
         this._overviewHiddenId = 0;
         this._redisplayWorkId = Main.initializeDeferredWork(this, () => {
             this._redisplay();
@@ -1383,6 +1397,10 @@ class AppDisplay extends BaseAppView {
         });
 
         super._redisplay();
+        if (this._moveFocusAfterRefresh) {
+            this.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+            this._moveFocusAfterRefresh = false;
+        }
     }
 
     _savePages() {
