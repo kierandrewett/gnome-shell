@@ -173,9 +173,7 @@ class KeyboardBrightnessToggle extends QuickMenuToggle {
                 this._sync();
             });
 
-        this.connect('clicked', () => {
-            this._proxy.Brightness = this.checked ? 0 : 100;
-        });
+        this.connect('clicked', this._toggle.bind(this));
 
         this._sliderItem = new SliderItem();
         this.menu.box.add_child(this._sliderItem);
@@ -205,6 +203,16 @@ class KeyboardBrightnessToggle extends QuickMenuToggle {
             if (this._discreteItem.visible)
                 this._proxy.Brightness = this._discreteItem.value;
         });
+    }
+
+    _toggle() {
+        if (this.checked) {
+            this._lastToggleOffValue = this._sliderItem.value;
+            this._proxy.Brightness = 0;
+        } else {
+            this._proxy.Brightness =
+                this._lastToggleOffValue ? this._lastToggleOffValue : 100;
+        }
     }
 
     _sync() {
