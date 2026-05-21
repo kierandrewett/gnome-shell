@@ -77,5 +77,41 @@
                       description="Open new window of pinned app 9"
                       hidden="true"/>
 
+	<KeyListEntry name="toggle-application-1"
+                      description="Toggle pinned app 1"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-2"
+                      description="Toggle pinned app 2"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-3"
+                      description="Toggle pinned app 3"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-4"
+                      description="Toggle pinned app 4"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-5"
+                      description="Toggle pinned app 5"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-6"
+                      description="Toggle pinned app 6"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-7"
+                      description="Toggle pinned app 7"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-8"
+                      description="Toggle pinned app 8"
+                      hidden="true"/>
+
+	<KeyListEntry name="toggle-application-9"
+                      description="Toggle pinned app 9"
+                      hidden="true"/>
+
 </KeyListEntries>
 
