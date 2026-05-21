@@ -14,7 +14,6 @@ import * as Background from './background.js';
 import * as FocusCaretTracker from './focusCaretTracker.js';
 import * as Main from './main.js';
 import * as Params from '../misc/params.js';
-import * as PointerWatcher from './pointerWatcher.js';
 
 const CROSSHAIRS_CLIP_SIZE = [100, 100];
 const NO_CHANGE = 0.0;
@@ -149,6 +148,7 @@ export class Magnifier extends Signals.EventEmitter {
         // Create the first ZoomRegion and initialize it according to the
         // magnification settings.
 
+        this._cursorPositionInvalidatedHandlerId = 0;
         [this.xMouse, this.yMouse] = global.get_pointer();
 
         const aZoomRegion = new ZoomRegion(this, this._cursorRoot);
@@ -265,10 +265,12 @@ export class Magnifier extends Signals.EventEmitter {
      * Turn on mouse tracking, if not already doing so.
      */
     startTrackingMouse() {
-        if (!this._pointerWatch) {
-            const interval = 1000 / 60;
-            this._pointerWatch = PointerWatcher.getPointerWatcher().addWatch(interval, this.scrollToMousePos.bind(this));
-
+        if (this._cursorPositionInvalidatedHandlerId === 0) {
+            const cursorTracker = global.backend.get_cursor_tracker();
+            this._cursorPositionInvalidatedHandlerId =
+                cursorTracker.connect(
+                    'position-invalidated',
+                    this.scrollToMousePos.bind(this));
             this.scrollToMousePos();
         }
     }
@@ -278,10 +280,12 @@ export class Magnifier extends Signals.EventEmitter {
      * Turn off mouse tracking, if not already doing so.
      */
     stopTrackingMouse() {
-        if (this._pointerWatch)
-            this._pointerWatch.remove();
+        if (this._cursorPositionInvalidatedHandlerId === 0)
+            return;
 
-        this._pointerWatch = null;
+        const cursorTracker = global.backend.get_cursor_tracker();
+        cursorTracker.disconnect(this._cursorPositionInvalidatedHandlerId);
+        this._cursorPositionInvalidatedHandlerId = 0;
     }
 
     /**
@@ -290,18 +294,16 @@ export class Magnifier extends Signals.EventEmitter {
      * @returns {boolean} whether the magnifier is currently tracking the mouse
      */
     isTrackingMouse() {
-        return !!this._pointerWatch;
+        return this._cursorPositionInvalidatedHandlerId !== 0;
     }
 
     /**
      * scrollToMousePos:
      * Position all zoom regions' ROI relative to the current location of the
      * system pointer.
-     *
-     * @param {[xMouse: number, yMouse: number] | []} args
      */
-    scrollToMousePos(...args) {
-        const [xMouse, yMouse] = args.length ? args : global.get_pointer();
+    scrollToMousePos() {
+        const [xMouse, yMouse] = global.get_pointer();
 
         if (xMouse === this.xMouse && yMouse === this.yMouse)
             return;
