@@ -656,7 +656,8 @@ export const ThumbnailsBox = GObject.registerClass({
 
         Main.layoutManager.connectObject('monitors-changed', () => {
             this._destroyThumbnails();
-            if (Main.overview.visible)
+            if (Main.overview.visible &&
+                Main.layoutManager.monitors.length > 0)
                 this._createThumbnails();
         }, this);
 
