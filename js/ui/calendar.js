@@ -571,6 +571,43 @@ export const Calendar = GObject.registerClass({
         return Clutter.EVENT_PROPAGATE;
     }
 
+    vfunc_key_press_event(event) {
+        const symbol = event.get_key_symbol();
+
+        if (event.get_state() & Clutter.ModifierType.SHIFT_MASK) {
+            let dayOffset;
+
+            switch (symbol) {
+            case Clutter.KEY_Up:
+                dayOffset = -7;
+                break;
+            case Clutter.KEY_Down:
+                dayOffset = 7;
+                break;
+            case Clutter.KEY_Left:
+                dayOffset = -1;
+                break;
+            case Clutter.KEY_Right:
+                dayOffset = 1;
+                break;
+            default:
+                return super.vfunc_key_press_event(event);
+            }
+
+            const targetDate = new Date(this._selectedDate);
+            targetDate.setDate(targetDate.getDate() + dayOffset);
+
+            // Update the selection and make the new button grab focus
+            this._shouldDateGrabFocus = true;
+            this.setDate(targetDate);
+            this._shouldDateGrabFocus = false;
+
+            return Clutter.EVENT_STOP;
+        }
+
+        return super.vfunc_key_press_event(event);
+    }
+
     _onPrevMonthButtonClicked() {
         let newDate = new Date(this._selectedDate);
         const oldMonth = newDate.getMonth();
