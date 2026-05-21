@@ -672,6 +672,7 @@ export const LoginDialog = GObject.registerClass({
 
         this._disableUserList = undefined;
         this._userListLoaded = false;
+        this._gdmSessionStarted = false;
 
         this._realmManager = new Realmd.Manager();
         this._realmManager.connectObject('login-format-changed',
@@ -1173,6 +1174,16 @@ export const LoginDialog = GObject.registerClass({
     }
 
     _loginScreenSessionActivated() {
+        // The login progress on non-VT seats will involve the greeter session
+        // being briefly switched away from then switched back to again.
+        // Therefore we must not reset the authentication prompt until after
+        // we actually launched the user session so we don't erroneously abort
+        // the session launch.
+        if (!this._gdmSessionStarted)
+            return;
+
+        this._gdmSessionStarted = false;
+
         if (this.opacity === 255 &&
             this._authPrompt.verificationStatus === AuthPrompt.AuthPromptStatus.NOT_VERIFYING)
             return;
@@ -1257,6 +1268,7 @@ export const LoginDialog = GObject.registerClass({
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 this._greeter.call_start_session_when_ready_sync(serviceName, true, null);
+                this._gdmSessionStarted = true;
                 this._unbindOpacity();
             },
         });
