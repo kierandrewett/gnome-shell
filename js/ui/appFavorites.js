@@ -6,6 +6,8 @@ import * as Signals from '../misc/signals.js';
 class AppFavorites extends Signals.EventEmitter {
     constructor() {
         super();
+        
+        this._notification = null;
 
         // Filter the apps through the user’s parental controls.
         this._parentalControlsManager = ParentalControlsManager.getDefault();
@@ -138,6 +140,15 @@ class AppFavorites extends Signals.EventEmitter {
     }
 
     _showNotification(title, body, undoCallback) {
+        if (this._notification) {
+            this._notification.title = title;
+            this._notification.body = body ?? '';
+            this._notification.clearActions();
+            this._notification.addAction(_('Undo'), () => undoCallback());
+            this._notification.acknowledged = false;
+            return;
+        }
+            
         const source = MessageTray.getSystemSource();
         const notification = new MessageTray.Notification({
             source,
@@ -147,6 +158,8 @@ class AppFavorites extends Signals.EventEmitter {
             forFeedback: true,
         });
         notification.addAction(_('Undo'), () => undoCallback());
+        notification.connect('destroy', () => (this._notification = null));
+        this._notification = notification;
         source.addNotification(notification);
     }
 }
