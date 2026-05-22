@@ -58,7 +58,6 @@ struct _NaXembedPrivate
   Atom atom__XEMBED_INFO;
   Atom atom_WM_NORMAL_HINTS;
 
-  gboolean have_size;
   gboolean need_map;
   gboolean is_mapped;
   gboolean has_alpha;
@@ -69,17 +68,6 @@ typedef enum _XembedMessageType XembedMessageType;
 
 enum _XembedMessageType {
   XEMBED_EMBEDDED_NOTIFY,
-  XEMBED_WINDOW_ACTIVATE,
-  XEMBED_WINDOW_DEACTIVATE,
-  XEMBED_REQUEST_FOCUS,
-  XEMBED_FOCUS_IN,
-  XEMBED_FOCUS_OUT,
-  XEMBED_FOCUS_NEXT,
-  XEMBED_FOCUS_PREV,
-  XEMBED_GRAB_KEY,
-  XEMBED_UNGRAB_KEY,
-  XEMBED_MODALITY_ON,
-  XEMBED_MODALITY_OFF,
 };
 
 /* Flags for _XEMBED_INFO */
@@ -294,7 +282,6 @@ na_xembed_resize (NaXembed *xembed)
         }
     }
 
-  priv->have_size = TRUE;
   mtk_x11_error_trap_pop (xdisplay);
 
   priv->resize_id = g_idle_add_once (synchronize_size_cb, xembed);
@@ -462,7 +449,6 @@ na_xembed_add_window (NaXembed  *xembed,
         }
     }
 
-  priv->have_size = FALSE;
 
   priv->xembed_version = -1;
   if (na_xembed_get_info (xembed, priv->plug_window, &version, &flags))
@@ -530,7 +516,7 @@ xembed_filter_func (MetaX11Display *x11_display,
 {
   NaXembed *xembed = user_data;
   NaXembedPrivate *priv = na_xembed_get_instance_private (xembed);
-  Display *xdisplay = meta_x11_display_get_xdisplay (priv->x11_display);
+  Display *xdisplay = meta_x11_display_get_xdisplay (x11_display);
 
   if (priv->socket_window == None)
     return;
@@ -619,7 +605,6 @@ xembed_filter_func (MetaX11Display *x11_display,
         {
           if (xevent->xproperty.atom == priv->atom_WM_NORMAL_HINTS)
             {
-              priv->have_size = FALSE;
               na_xembed_resize (xembed);
             }
           else if (xevent->xproperty.atom == priv->atom__XEMBED_INFO)

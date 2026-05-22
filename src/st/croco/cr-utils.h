@@ -42,29 +42,14 @@ G_BEGIN_DECLS
 enum CRStatus {
         CR_OK,
         CR_BAD_PARAM_ERROR,
-        CR_INSTANCIATION_FAILED_ERROR,
         CR_UNKNOWN_TYPE_ERROR,
-        CR_UNKNOWN_PROP_ERROR,
-        CR_UNKNOWN_PROP_VAL_ERROR,
-        CR_UNEXPECTED_POSITION_SCHEME,
         CR_START_OF_INPUT_ERROR,
         CR_END_OF_INPUT_ERROR,
-        CR_OUTPUT_TOO_SHORT_ERROR,
-        CR_INPUT_TOO_SHORT_ERROR,
         CR_OUT_OF_BOUNDS_ERROR,
-        CR_EMPTY_PARSER_INPUT_ERROR,
-        CR_ENCODING_ERROR,
-        CR_ENCODING_NOT_FOUND_ERROR,
         CR_PARSING_ERROR,
         CR_SYNTAX_ERROR,
-        CR_NO_ROOT_NODE_ERROR,
-        CR_NO_TOKEN,
         CR_OUT_OF_MEMORY_ERROR,
-        CR_PSEUDO_CLASS_SEL_HANDLER_NOT_FOUND_ERROR,
-        CR_BAD_PSEUDO_CLASS_SEL_HANDLER_ERROR,
         CR_ERROR,
-        CR_FILE_NOT_FOUND_ERROR,
-        CR_VALUE_NOT_FOUND_ERROR
 } ;
 
 /**
@@ -76,9 +61,6 @@ enum CRSeekPos {
         CR_SEEK_BEGIN,
         CR_SEEK_END
 } ;
-
-
-
 
 #define CROCO_LOG_DOMAIN "LIBCROCO"
 
@@ -105,7 +87,7 @@ g_log (CROCO_LOG_DOMAIN, \
 /**
  *Traces an info message.
  *The file, line and enclosing function
- *of the message will be automatically 
+ *of the message will be automatically
  *added to the message.
  *@param a_msg the msg to trace.
  */
@@ -131,7 +113,6 @@ enum CRStatus
 cr_utils_read_char_from_utf8_buf (const guchar * a_in, gulong a_in_len,
                                   guint32 *a_out, gulong *a_consumed) ;
 
-
 /*****************************************
  *CSS basic types identification utilities
  *****************************************/
@@ -142,22 +123,14 @@ cr_utils_is_white_space (guint32 a_char) ;
 gboolean
 cr_utils_is_nonascii (guint32 a_char) ;
 
-
 /**********************************
  *Miscellaneous utility functions
  ***********************************/
 
 void
-cr_utils_dump_n_chars (guchar a_char, 
-                       FILE *a_fp, 
-                       glong a_nb) ;
-
-void
-cr_utils_dump_n_chars2 (guchar a_char, 
+cr_utils_dump_n_chars2 (guchar a_char,
                         GString *a_string,
                         glong a_nb) ;
-GList *
-cr_utils_dup_glist_of_string (GList const *a_list) ;
 
 GList *
 cr_utils_dup_glist_of_cr_string (GList const * a_list_of_strings) ;
