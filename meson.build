@@ -87,6 +87,13 @@ schemas_dep = dependency('gsettings-desktop-schemas', version: schemas_req)
 gnome_desktop_dep = dependency('gnome-desktop-4', version: gnome_desktop_req)
 pango_dep = dependency('pango', version: pango_req)
 
+have_hdr_screenshots = get_option('hdr_screenshots')
+if have_hdr_screenshots
+  libpng_dep = dependency('libpng', version: '>= 1.6.0')
+else
+  libpng_dep = dependency('', required: false)
+endif
+
 have_fonts = mutter_dep.get_variable('have_fonts') == 'true'
 have_xwayland = mutter_dep.get_variable('have_xwayland') == 'true'
 if have_xwayland
@@ -148,6 +155,15 @@ cc = meson.get_compiler('c')
 
 m_dep = cc.find_library('m', required: false)
 
+if have_hdr_screenshots
+  have_png_set_cicp = cc.has_function('png_set_cICP',
+    dependencies: libpng_dep,
+    prefix: '#include <png.h>'
+  )
+else
+  have_png_set_cicp = false
+endif
+
 cdata = configuration_data()
 cdata.set_quoted('GETTEXT_PACKAGE', meson.project_name())
 cdata.set_quoted('VERSION', meson.project_version())
@@ -157,6 +173,8 @@ cdata.set('HAVE_NETWORKMANAGER', have_networkmanager)
 cdata.set('HAVE_PIPEWIRE', have_pipewire)
 cdata.set('HAVE_SYSTEMD', have_systemd)
 cdata.set('HAVE_XWAYLAND', have_xwayland)
+cdata.set('HAVE_HDR_SCREENSHOTS', have_hdr_screenshots)
+cdata.set('HAVE_PNG_SET_CICP', have_png_set_cicp)
 
 cdata.set('HAVE_FDWALK', cc.has_function('fdwalk'))
 cdata.set('HAVE_MALLINFO', cc.has_function('mallinfo'))
@@ -337,6 +355,7 @@ summary_options = {
   'camera_monitor': get_option('camera_monitor'),
   'networkmanager': get_option('networkmanager'),
   'systemd': get_option('systemd'),
+  'hdr_screenshots': have_hdr_screenshots,
   'extensions_app': get_option('extensions_app'),
   'extensions_tool': get_option('extensions_tool'),
   'man': get_option('man'),

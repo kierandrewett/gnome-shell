@@ -42,3 +42,9 @@
 
 /* Whether GNOME Shell is built with XWayland support */
 #mesondefine HAVE_XWAYLAND
+
+/* Whether GNOME Shell is built with HDR screenshot support */
+#mesondefine HAVE_HDR_SCREENSHOTS
+
+/* Whether libpng exports png_set_cICP (1.6.46+) */
+#mesondefine HAVE_PNG_SET_CICP

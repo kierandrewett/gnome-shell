@@ -51,3 +51,9 @@ option('systemd',
   value: true,
   description: 'Enable systemd integration'
 )
+
+option('hdr_screenshots',
+  type: 'boolean',
+  value: true,
+  description: 'Enable HDR screenshot capture (requires libpng >= 1.6)'
+)
