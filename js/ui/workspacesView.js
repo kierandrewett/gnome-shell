@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
@@ -13,6 +14,7 @@ import * as OverviewControls from './overviewControls.js';
 import * as SwipeTracker from './swipeTracker.js';
 import * as Util from '../misc/util.js';
 import * as Workspace from './workspace.js';
+import * as DND from './dnd.js';
 import {ThumbnailsBox} from './workspaceThumbnail.js';
 
 const WORKSPACE_SWITCH_TIME = 250;
@@ -25,6 +27,8 @@ const WORKSPACE_MAX_SPACING = 80;
 const WORKSPACE_INACTIVE_SCALE = 0.94;
 
 const SECONDARY_WORKSPACE_SCALE = 0.80;
+
+const DND_WINDOW_DRAG_WORKSPACE_SWITCH_TIMEOUT = 800;
 
 const WorkspacesViewBase = GObject.registerClass({
     GTypeFlags: GObject.TypeFlags.ABSTRACT,
@@ -123,6 +127,10 @@ class WorkspacesView extends WorkspacesViewBase {
 
         global.window_manager.connectObject('switch-workspace',
             this._activeWorkspaceChanged.bind(this), this);
+
+        this._dragMonitor = {
+            dragMotion: this._onDragMotion.bind(this),
+        };
     }
 
     _getFirstFitAllWorkspaceBox(box, spacing, vertical) {
@@ -533,6 +541,78 @@ class WorkspacesView extends WorkspacesViewBase {
 
         this._updateWorkspacesState();
         this.queue_relayout();
+    }
+
+    _dragBegin() {
+        super._dragBegin();
+        DND.addDragMonitor(this._dragMonitor);
+    }
+
+    _dragEnd() {
+        super._dragEnd();
+        DND.removeDragMonitor(this._dragMonitor);
+    }
+
+    _getAdjacentWorkspaces() {
+        const workspaceManager = global.workspace_manager;
+        const workspaceIndex = workspaceManager.get_active_workspace_index();
+        const nWorkspaces = workspaceManager.n_workspaces;
+        const adjWorkspaces = [];
+
+        let prevIndex = workspaceIndex - 1;
+        if (prevIndex >= 0)
+            adjWorkspaces.push(prevIndex);
+
+        let nextIndex = workspaceIndex + 1;
+        if (nextIndex < nWorkspaces)
+            adjWorkspaces.push(nextIndex);
+
+        return adjWorkspaces.map(index => this._workspaces[index]);
+    }
+
+    _findWorkspaceAtPosition(cursor) {
+        const adjWorkspaces = this._getAdjacentWorkspaces();
+        return adjWorkspaces.find(workspace => {
+            const workspaceBox = workspace.get_allocation_box();
+            const [topLeftPosX, topLeftPosY] = workspace.get_transformed_position();
+            const bottomRightPosX = topLeftPosX + workspaceBox.x2 - workspaceBox.x1;
+            const bottomRightPosY = topLeftPosY + workspaceBox.y2 - workspaceBox.y1;
+
+            const isInside =
+                cursor.x >= topLeftPosX &&
+                cursor.x <= bottomRightPosX &&
+                cursor.y >= topLeftPosY &&
+                cursor.y <= bottomRightPosY;
+            return isInside;
+        });
+    }
+
+    _onDragMotion(dragEvent) {
+        const workspaceAtPointer = this._findWorkspaceAtPosition({x: dragEvent.x, y: dragEvent.y});
+        if (!workspaceAtPointer)
+            return DND.DragMotionResult.CONTINUE;
+
+        if (this._dndWorkspaceSwitchTimeoutId)
+            GLib.source_remove(this._dndWorkspaceSwitchTimeoutId);
+
+        this._dndWorkspaceSwitchTimeoutId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            DND_WINDOW_DRAG_WORKSPACE_SWITCH_TIMEOUT,
+            () => {
+                if (!this._inDrag) {
+                    this._dndWorkspaceSwitchTimeoutId = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+
+                const [currentPointerX, currentPointerY] = global.get_pointer();
+                const ws = this._findWorkspaceAtPosition({x: currentPointerX, y: currentPointerY});
+                if (ws)
+                    ws.metaWorkspace.activate(global.get_current_time());
+
+                return true;
+            });
+
+        return DND.DragMotionResult.CONTINUE;
     }
 });
 
