@@ -92,7 +92,12 @@ class WorkspacesView extends WorkspacesViewBase {
     _init(monitorIndex, controls, scrollAdjustment, fitModeAdjustment, overviewAdjustment) {
         const workspaceManager = global.workspace_manager;
 
+        printerr(`[WorkspacesView] Monitor ${monitorIndex}: Initializing`);
+
         super._init(monitorIndex, overviewAdjustment);
+
+        this._settings = new Gio.Settings({schema_id: MUTTER_SCHEMA});
+        this._perMonitorWorkspaces = this._settings.get_boolean('per-monitor-workspaces');
 
         this._controls = controls;
         this._fitModeAdjustment = fitModeAdjustment;
@@ -389,6 +394,14 @@ class WorkspacesView extends WorkspacesViewBase {
 
     getActiveWorkspace() {
         const workspaceManager = global.workspace_manager;
+
+        if (this._perMonitorWorkspaces &&
+            typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            // Find the corresponding workspace in our array
+            return this._workspaces.find(ws => ws.metaWorkspace === activeWorkspace);
+        }
+
         const active = workspaceManager.get_active_workspace_index();
         return this._workspaces[active];
     }
@@ -404,8 +417,29 @@ class WorkspacesView extends WorkspacesViewBase {
     }
 
     _scrollToActive() {
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _scrollToActive START`);
+
         const {workspaceManager} = global;
-        const active = workspaceManager.get_active_workspace_index();
+
+        // Get the active workspace index for this monitor
+        let active;
+        if (this._perMonitorWorkspaces) {
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _scrollToActive - active workspace = ${activeWorkspace ? activeWorkspace.index() : 'null'}`);
+            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _scrollToActive - _workspaces.length = ${this._workspaces.length}`);
+            if (activeWorkspace) {
+                // Find this workspace in our local _workspaces array
+                active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
+                if (active === -1)
+                    active = 0;
+                printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _scrollToActive - found at local index ${active}`);
+            } else {
+                active = 0;
+                printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _scrollToActive - no active workspace, defaulting to 0`);
+            }
+        } else {
+            active = workspaceManager.get_active_workspace_index();
+        }
 
         this._animating = true;
         this._updateVisibility();
@@ -421,34 +455,77 @@ class WorkspacesView extends WorkspacesViewBase {
         });
     }
 
+    _isPerMonitorMode() {
+        const workspaceManager = global.workspace_manager;
+        if (workspaceManager.per_monitor_workspaces !== undefined)
+            return workspaceManager.per_monitor_workspaces;
+        return typeof workspaceManager.get_workspaces_for_monitor === 'function';
+    }
+
     _updateVisibility() {
         const workspaceManager = global.workspace_manager;
-        const active = workspaceManager.get_active_workspace_index();
+        let active;
+
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _updateVisibility called, ${this._workspaces.length} workspaces`);
+
+        // Get active workspace index for this monitor
+        if (this._perMonitorWorkspaces) {
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            if (activeWorkspace) {
+                // Find the index of this workspace in our local array
+                active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
+                if (active === -1)
+                    active = 0;  // Fallback
+            } else {
+                active = 0;
+            }
+        } else {
+            active = workspaceManager.get_active_workspace_index();
+        }
 
         const fitMode = this._fitModeAdjustment.value;
         const singleFitMode = fitMode === FitMode.SINGLE;
 
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: fitMode=${fitMode}, singleFitMode=${singleFitMode}, active=${active}, animating=${this._animating}, gestureActive=${this._gestureActive}`);
+
         for (let w = 0; w < this._workspaces.length; w++) {
             const workspace = this._workspaces[w];
 
-            if (this._animating || this._gestureActive || !singleFitMode)
+            if (this._animating || this._gestureActive || !singleFitMode) {
                 workspace.show();
-            else
+                if (w === 0)
+                    printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${w} - show() called`);
+            } else {
                 workspace.visible = Math.abs(w - active) <= 1;
+                if (w === active)
+                    printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${w} - set visible=true (active)`);
+            }
         }
     }
 
     _raiseActiveWorkspace() {
         const activeWorkspace = this.getActiveWorkspace();
-        this.set_child_above_sibling(activeWorkspace, null);
+        if (activeWorkspace)
+            this.set_child_above_sibling(activeWorkspace, null);
     }
 
     _updateWorkspaces() {
         const workspaceManager = global.workspace_manager;
-        const newNumWorkspaces = workspaceManager.n_workspaces;
+        let metaWorkspaces;
+
+        // Get workspaces for this monitor or all workspaces in global mode
+        metaWorkspaces = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _updateWorkspaces - got ${metaWorkspaces ? metaWorkspaces.length : 0} workspaces from backend`);
+        if (!metaWorkspaces) {
+            console.warn(`WorkspacesView: No workspaces for monitor ${this._monitorIndex}`);
+            metaWorkspaces = [];
+        }
+
+        const newNumWorkspaces = metaWorkspaces.length;
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _updateWorkspaces - creating ${newNumWorkspaces} workspace actors`);
 
         for (let j = 0; j < newNumWorkspaces; j++) {
-            const metaWorkspace = workspaceManager.get_workspace_by_index(j);
+            const metaWorkspace = metaWorkspaces[j];
             let workspace;
 
             if (j >= this._workspaces.length) { /* added */
@@ -478,7 +555,24 @@ class WorkspacesView extends WorkspacesViewBase {
         this._raiseActiveWorkspace();
     }
 
-    _activeWorkspaceChanged(_wm, _from, _to, _direction) {
+    _activeWorkspaceChanged(_wm, from, to, _direction) {
+        const workspaceManager = global.workspace_manager;
+
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: _activeWorkspaceChanged - from=${from}, to=${to}, direction=${_direction}`);
+
+        // In per-monitor mode, only update if the workspace change affects our monitor
+        const toWorkspace = workspaceManager.get_workspace_by_index(to);
+        const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: toWorkspace=${toWorkspace ? toWorkspace.index() : 'null'}, workspacesForMonitor.length=${workspacesForMonitor ? workspacesForMonitor.length : 0}`);
+
+        // Check if this workspace is on our monitor
+        if (!workspacesForMonitor.includes(toWorkspace)) {
+            printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${to} NOT on this monitor, returning early`);
+            return; // Workspace change was on a different monitor
+        }
+        printerr(`[WorkspacesView] Monitor ${this._monitorIndex}: Workspace ${to} IS on this monitor, proceeding to _scrollToActive`);
+
         this._scrollToActive();
         this._raiseActiveWorkspace();
     }
@@ -514,8 +608,24 @@ class WorkspacesView extends WorkspacesViewBase {
             adj.get_transition('value') === null && !this._gestureActive;
 
         const workspaceManager = global.workspace_manager;
-        const active = workspaceManager.get_active_workspace_index();
         let current = Math.round(adj.value);
+
+        // Get the active workspace index for this monitor
+        let active;
+        // if (this._perMonitorWorkspaces) {
+        const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+        if (activeWorkspace)
+            active = activeWorkspace.index();
+        // Find this workspace in our local _workspaces array
+        // active = this._workspaces.findIndex(ws => ws.metaWorkspace === activeWorkspace);
+        // if (active === -1)
+        //     active = 0;
+        else
+            active = 0;
+
+        // } else {
+        // active = workspaceManager.get_active_workspace_index();
+        // }
 
         if (allowSwitch && active !== current) {
             if (!this._workspaces[current]) {
@@ -720,6 +830,8 @@ class SecondaryMonitorDisplay extends St.Widget {
                 this._getWorkspacesBoxForState(finalState, ...workspaceParams);
             workspacesBox = initialBox.interpolate(finalBox, progress);
         }
+        // const [wsWidth, wsHeight] = workspacesBox.get_size();
+        // printerr(`[SecondaryMonitorDisplay] Monitor ${this._monitorIndex}: Allocating workspacesView - box size: ${wsWidth}x${wsHeight}`);
         this._workspacesView.allocate(workspacesBox);
     }
 
@@ -738,11 +850,17 @@ class SecondaryMonitorDisplay extends St.Widget {
         if (this._workspacesView)
             this._workspacesView.destroy();
 
-        if (this._settings.get_boolean('workspaces-only-on-primary')) {
+        const workspacesOnlyOnPrimary = this._settings.get_boolean('workspaces-only-on-primary');
+        printerr(`[SecondaryMonitorDisplay] Monitor ${this._monitorIndex}: workspaces-only-on-primary = ${workspacesOnlyOnPrimary}`);
+
+        if (workspacesOnlyOnPrimary) {
+            printerr(`[SecondaryMonitorDisplay] Monitor ${this._monitorIndex}: Creating ExtraWorkspaceView`);
             this._workspacesView = new ExtraWorkspaceView(
                 this._monitorIndex,
                 this._overviewAdjustment);
         } else {
+            printerr(`[SecondaryMonitorDisplay] Monitor ${this._monitorIndex}: Creating WorkspacesView`);
+            printerr(`[SecondaryMonitorDisplay] Monitor ${this._monitorIndex}: scrollAdjustment value=${this._scrollAdjustment?.value}, lower=${this._scrollAdjustment?.lower}, upper=${this._scrollAdjustment?.upper}`);
             this._workspacesView = new WorkspacesView(
                 this._monitorIndex,
                 this._controls,
@@ -751,6 +869,7 @@ class SecondaryMonitorDisplay extends St.Widget {
                 this._overviewAdjustment);
         }
         this.add_child(this._workspacesView);
+        printerr(`[SecondaryMonitorDisplay] Monitor ${this._monitorIndex}: WorkspacesView added as child`);
     }
 
     _updateThumbnailVisibility() {
@@ -832,6 +951,10 @@ class WorkspacesDisplay extends St.Widget {
 
         const workspaceManager = global.workspace_manager;
         this._scrollAdjustment = scrollAdjustment;
+        this._monitorIndex = Main.layoutManager.primaryIndex; // Primary monitor for overview
+
+        // In per-monitor mode, create separate scroll adjustments for each monitor
+        this._perMonitorScrollAdjustments = new Map();
 
         global.window_manager.connectObject('switch-workspace',
             this._activeWorkspaceChanged.bind(this), this);
@@ -891,18 +1014,82 @@ class WorkspacesDisplay extends St.Widget {
     _workspacesReordered() {
         const workspaceManager = global.workspace_manager;
 
-        this._scrollAdjustment.value =
-            workspaceManager.get_active_workspace_index();
+        // In per-monitor mode, use monitor-local index
+        let activeIndex = workspaceManager.get_active_workspace_index();
+        if (workspaceManager.per_monitor_workspaces) {
+            const activeOnMonitor = workspaceManager.get_active_workspace_for_monitor(this._monitorIndex);
+            if (activeOnMonitor) {
+                const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+                const monitorLocalIndex = workspacesForMonitor.findIndex(ws => ws === activeOnMonitor);
+                if (monitorLocalIndex !== -1)
+                    activeIndex = monitorLocalIndex;
+            }
+        }
+
+        this._scrollAdjustment.value = activeIndex;
     }
 
     _activeWorkspaceChanged(_wm, _from, to, _direction) {
         if (this._gestureActive)
             return;
 
-        this._scrollAdjustment.ease(to, {
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            duration: WORKSPACE_SWITCH_TIME,
-        });
+        const workspaceManager = global.workspace_manager;
+
+        // Overview not open yet - views and adjustments will be initialized when it opens
+        if (this._workspacesViews.length === 0) {
+            printerr('[WorkspacesDisplay] _activeWorkspaceChanged: Overview not open, ignoring');
+            return;
+        }
+
+        printerr(`[WorkspacesDisplay] _activeWorkspaceChanged: from=${_from}, to=${to}, per_monitor=${workspaceManager.per_monitor_workspaces}`);
+
+        // In per-monitor mode, need to update the adjustment for the monitor that actually switched
+        if (workspaceManager.per_monitor_workspaces) {
+            const toWorkspace = workspaceManager.get_workspace_by_index(to);
+            printerr(`[WorkspacesDisplay] toWorkspace = ${toWorkspace}, num views = ${this._workspacesViews.length}`);
+
+            if (!toWorkspace) {
+                printerr(`[WorkspacesDisplay] ERROR: Could not get workspace object for index ${to}`);
+                return;
+            }
+
+            // Find which monitor this workspace belongs to
+            for (let i = 0; i < this._workspacesViews.length; i++) {
+                const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(i);
+                printerr(`[WorkspacesDisplay] Monitor ${i} has ${workspacesForMonitor ? workspacesForMonitor.length : 'null'} workspaces`);
+
+                if (!workspacesForMonitor) {
+                    printerr(`[WorkspacesDisplay] WARNING: No workspaces for monitor ${i}`);
+                    continue;
+                }
+
+                const monitorLocalIndex = workspacesForMonitor.findIndex(ws => ws === toWorkspace);
+                printerr(`[WorkspacesDisplay] Monitor ${i}: workspace ${to} has local index ${monitorLocalIndex}`);
+
+                if (monitorLocalIndex !== -1) {
+                    // Found the monitor that switched
+                    printerr(`[WorkspacesDisplay] Workspace ${to} belongs to monitor ${i}, local index ${monitorLocalIndex}`);
+
+                    const adjustment = this._perMonitorScrollAdjustments.get(i);
+                    if (adjustment) {
+                        printerr(`[WorkspacesDisplay] Easing monitor ${i} adjustment to ${monitorLocalIndex}`);
+                        adjustment.ease(monitorLocalIndex, {
+                            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                            duration: WORKSPACE_SWITCH_TIME,
+                        });
+                    } else {
+                        printerr(`[WorkspacesDisplay] ERROR: No adjustment found for monitor ${i}`);
+                    }
+                    break; // Workspace can only belong to one monitor
+                }
+            }
+        } else {
+            // Classic mode: single shared adjustment
+            this._scrollAdjustment.ease(to, {
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                duration: WORKSPACE_SWITCH_TIME,
+            });
+        }
     }
 
     _updateTrackerOrientation() {
@@ -944,8 +1131,17 @@ class WorkspacesDisplay extends St.Widget {
             this._workspacesViews[i].startTouchGesture();
 
         const progress = adjustment.value / adjustment.page_size;
-        const points = Array.from(
-            {length: workspaceManager.n_workspaces}, (v, i) => i);
+
+        // Per-monitor workspaces: use primary monitor's workspace count
+        let nWorkspaces;
+        if (workspaceManager.per_monitor_workspaces) {
+            const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+            nWorkspaces = workspacesForMonitor ? workspacesForMonitor.length : workspaceManager.n_workspaces;
+        } else {
+            nWorkspaces = workspaceManager.n_workspaces;
+        }
+
+        const points = Array.from({length: nWorkspaces}, (v, i) => i);
 
         tracker.confirmSwipe(distance, points, progress, Math.round(progress));
 
@@ -959,7 +1155,22 @@ class WorkspacesDisplay extends St.Widget {
 
     _switchWorkspaceEnd(tracker, duration, endProgress) {
         const workspaceManager = global.workspace_manager;
-        const newWs = workspaceManager.get_workspace_by_index(endProgress);
+
+        // In per-monitor mode, endProgress is a monitor-local index
+        // We need to get the workspace from our local _workspaces array
+        let newWs;
+        if (workspaceManager.per_monitor_workspaces) {
+            // Get the view for the primary monitor (where gestures happen)
+            const primaryView = this._getPrimaryView();
+            if (primaryView && primaryView._workspaces[endProgress]) {
+                newWs = primaryView._workspaces[endProgress].metaWorkspace;
+            } else {
+                // Fallback to global index
+                newWs = workspaceManager.get_workspace_by_index(endProgress);
+            }
+        } else {
+            newWs = workspaceManager.get_workspace_by_index(endProgress);
+        }
 
         this._scrollAdjustment.ease(endProgress, {
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
@@ -1031,15 +1242,49 @@ class WorkspacesDisplay extends St.Widget {
         for (let i = 0; i < this._workspacesViews.length; i++)
             this._workspacesViews[i].destroy();
 
+        const workspaceManager = global.workspace_manager;
         this._primaryIndex = Main.layoutManager.primaryIndex;
         this._workspacesViews = [];
+        this._perMonitorScrollAdjustments.clear();
+
         const monitors = Main.layoutManager.monitors;
         for (let i = 0; i < monitors.length; i++) {
+            // In per-monitor mode, create a separate scroll adjustment for each monitor
+            let scrollAdjustment;
+            if (workspaceManager.per_monitor_workspaces) {
+                const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor?.(i) || [];
+
+                // Find current active workspace for this monitor
+                const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(i);
+                const activeIndex = activeWorkspace
+                    ? workspacesForMonitor.findIndex(ws => ws === activeWorkspace)
+                    : 0;
+                const initialValue = activeIndex !== -1 ? activeIndex : 0;
+
+                printerr(`[WorkspacesDisplay] Monitor ${i}: ${workspacesForMonitor.length} workspaces found`);
+                printerr(`[WorkspacesDisplay] Monitor ${i}: Active workspace = ${activeWorkspace ? activeWorkspace.index() : 'null'}, active index in list = ${activeIndex}, initial value = ${initialValue}`);
+                printerr(`[WorkspacesDisplay] Monitor ${i}: Workspace indices: [${workspacesForMonitor.map(ws => ws.index()).join(', ')}]`);
+
+                scrollAdjustment = new St.Adjustment({
+                    actor: this,
+                    value: initialValue,
+                    lower: 0,
+                    upper: Math.max(workspacesForMonitor.length - 1, 0),
+                });
+                this._perMonitorScrollAdjustments.set(i, scrollAdjustment);
+
+                printerr(`[WorkspacesDisplay] Monitor ${i}: Adjustment created - value: ${scrollAdjustment.value}, lower: ${scrollAdjustment.lower}, upper: ${scrollAdjustment.upper}`);
+            } else {
+                // Classic mode: all monitors share the same adjustment
+                scrollAdjustment = this._scrollAdjustment;
+            }
+
             let view;
             if (i === this._primaryIndex) {
+                printerr(`[WorkspacesDisplay] Creating WorkspacesView for PRIMARY monitor ${i}`);
                 view = new WorkspacesView(i,
                     this._controls,
-                    this._scrollAdjustment,
+                    scrollAdjustment,
                     this._fitModeAdjustment,
                     this._overviewAdjustment);
 
@@ -1047,9 +1292,10 @@ class WorkspacesDisplay extends St.Widget {
                 this.bind_property('opacity', view, 'opacity', GObject.BindingFlags.SYNC_CREATE);
                 this.add_child(view);
             } else {
+                printerr(`[WorkspacesDisplay] Creating SecondaryMonitorDisplay for monitor ${i}`);
                 view = new SecondaryMonitorDisplay(i,
                     this._controls,
-                    this._scrollAdjustment,
+                    scrollAdjustment,
                     this._fitModeAdjustment,
                     this._overviewAdjustment);
                 Main.layoutManager.overviewGroup.add_child(view);
@@ -1138,16 +1384,27 @@ class WorkspacesDisplay extends St.Widget {
         }
 
         let ws;
-        if (which < 0)
-            // Negative workspace numbers are directions
-            // with respect to the current workspace
-            ws = workspaceManager.get_active_workspace().get_neighbor(which);
-        else
+        if (which < 0) {
+            // Negative workspace numbers are directions with respect to the current workspace
+            // In per-monitor mode, use the active workspace for the primary monitor
+            let activeWs;
+            if (workspaceManager.per_monitor_workspaces) {
+                const primaryMonitor = Main.layoutManager.primaryIndex;
+                activeWs = workspaceManager.get_active_workspace_for_monitor(primaryMonitor);
+            } else {
+                activeWs = workspaceManager.get_active_workspace();
+            }
+            ws = activeWs.get_neighbor(which);
+        } else {
             // Otherwise it is a workspace index
             ws = workspaceManager.get_workspace_by_index(which);
+        }
 
-        if (ws)
-            Main.wm.actionMoveWorkspace(ws);
+        if (ws) {
+            // In per-monitor mode, workspace OSD operates on primary monitor
+            const primaryMonitor = Main.layoutManager.primaryIndex;
+            Main.wm.actionMoveWorkspace(ws, primaryMonitor);
+        }
 
         return Clutter.EVENT_STOP;
     }

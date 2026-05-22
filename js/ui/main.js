@@ -506,7 +506,31 @@ class AdjustmentRegistry {
 
 function _loadWorkspacesAdjustment() {
     const {workspaceManager} = global;
-    const activeWorkspaceIndex = workspaceManager.get_active_workspace_index();
+
+    // For per-monitor mode, use primary monitor's active workspace index
+    let activeWorkspaceIndex;
+    let nWorkspaces;
+
+    if (workspaceManager.per_monitor_workspaces &&
+        typeof workspaceManager.get_active_workspace_for_monitor === 'function') {
+        // During initialization, layoutManager doesn't exist yet, but primary is always index 0
+        const primaryIndex = 0;
+        const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(primaryIndex);
+        const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
+
+        if (activeWorkspace && workspacesForMonitor) {
+            activeWorkspaceIndex = workspacesForMonitor.indexOf(activeWorkspace);
+            nWorkspaces = workspacesForMonitor.length;
+        } else {
+            // Fallback if API not ready
+            activeWorkspaceIndex = 0;
+            nWorkspaces = workspaceManager.n_workspaces;
+        }
+    } else {
+        // Classic mode: use global indices
+        activeWorkspaceIndex = workspaceManager.get_active_workspace_index();
+        nWorkspaces = workspaceManager.n_workspaces;
+    }
 
     _workspacesAdjustment = new St.Adjustment({
         value: activeWorkspaceIndex,
@@ -514,15 +538,54 @@ function _loadWorkspacesAdjustment() {
         page_increment: 1,
         page_size: 1,
         step_increment: 0,
-        upper: workspaceManager.n_workspaces,
+        upper: nWorkspaces,
     });
 
-    workspaceManager.bind_property('n-workspaces',
-        _workspacesAdjustment, 'upper',
-        GObject.BindingFlags.SYNC_CREATE);
+    // For per-monitor mode, we need to update upper based on primary monitor's workspace count
+    if (workspaceManager.per_monitor_workspaces) {
+        // Don't bind to n-workspaces in per-monitor mode as it's the total count
+        // Instead, we'll update manually when workspaces change
+        workspaceManager.connectObject(
+            'workspace-added', () => {
+                if (workspaceManager.per_monitor_workspaces) {
+                    const primaryIndex = layoutManager.primaryIndex;
+                    const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
+                    _workspacesAdjustment.upper = workspacesForMonitor ? workspacesForMonitor.length : workspaceManager.n_workspaces;
+                }
+            },
+            'workspace-removed', () => {
+                if (workspaceManager.per_monitor_workspaces) {
+                    const primaryIndex = layoutManager.primaryIndex;
+                    const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
+                    _workspacesAdjustment.upper = workspacesForMonitor ? workspacesForMonitor.length : workspaceManager.n_workspaces;
+                }
+            },
+            _workspacesAdjustment);
+    } else {
+        // Classic mode: bind to total workspace count
+        workspaceManager.bind_property('n-workspaces',
+            _workspacesAdjustment, 'upper',
+            GObject.BindingFlags.SYNC_CREATE);
+    }
 
     _workspacesAdjustment.connect('notify::upper', () => {
-        const newActiveIndex = workspaceManager.get_active_workspace_index();
+        // Update value to current active workspace
+        let newActiveIndex;
+        if (workspaceManager.per_monitor_workspaces) {
+            // By the time this handler runs, layoutManager exists
+            const primaryIndex = layoutManager.primaryIndex;
+            const activeWorkspace = workspaceManager.get_active_workspace_for_monitor(primaryIndex);
+            const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
+            if (activeWorkspace && workspacesForMonitor) {
+                newActiveIndex = workspacesForMonitor.indexOf(activeWorkspace);
+                if (newActiveIndex === -1)
+                    newActiveIndex = 0;
+            } else {
+                newActiveIndex = 0;
+            }
+        } else {
+            newActiveIndex = workspaceManager.get_active_workspace_index();
+        }
 
         // A workspace might have been inserted or removed before the active
         // one, causing the adjustment to go out of sync, so update the value
@@ -530,6 +593,36 @@ function _loadWorkspacesAdjustment() {
         _workspacesAdjustment.remove_transition('value');
         _workspacesAdjustment.value = newActiveIndex;
     });
+
+    // Listen for workspace switches to update the adjustment value
+    global.window_manager.connectObject('switch-workspace',
+        (_wm, _from, to) => {
+            if (workspaceManager.per_monitor_workspaces) {
+                // By the time this handler runs, layoutManager exists
+                const primaryIndex = layoutManager.primaryIndex;
+                const toWorkspace = workspaceManager.get_workspace_by_index(to);
+                const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(primaryIndex);
+
+                printerr(`[Main] switch-workspace: from=${_from}, to=${to} (global), primaryIndex=${primaryIndex}`);
+                if (toWorkspace && workspacesForMonitor) {
+                    const monitorLocalIndex = workspacesForMonitor.indexOf(toWorkspace);
+                    printerr(`[Main]   toWorkspace found, monitorLocalIndex=${monitorLocalIndex}`);
+                    if (monitorLocalIndex !== -1) {
+                        // Only update if this workspace is on the primary monitor
+                        printerr(`[Main]   Setting panel adjustment.value = ${monitorLocalIndex}`);
+                        _workspacesAdjustment.value = monitorLocalIndex;
+                    } else {
+                        printerr(`[Main]   Workspace ${to} NOT on primary monitor - ignoring`);
+                    }
+                } else {
+                    printerr('[Main]   toWorkspace or workspacesForMonitor is null');
+                }
+            } else {
+                // Classic mode: use global index
+                _workspacesAdjustment.value = to;
+            }
+        },
+        _workspacesAdjustment);
 
     _workspaceAdjustmentRegistry = new AdjustmentRegistry();
 }
@@ -866,24 +959,44 @@ export function activateWindow(window, time, workspaceNum) {
  * @param {Meta.Window} window - the window to move
  * @param {number} monitorIndex - the requested monitor
  * @param {number} workspaceIndex - the requested workspace
- * @param {bool} append - create workspace if it doesn't exist
+ * @param {bool} _append - create workspace if it doesn't exist
+ * @param {Meta.Workspace} workspace - optional workspace object (preferred over index)
  */
-export function moveWindowToMonitorAndWorkspace(window, monitorIndex, workspaceIndex, append = false) {
+export function moveWindowToMonitorAndWorkspace(window, monitorIndex, workspaceIndex, _append = false, workspace = null) {
     // We need to move the window before changing the workspace, because
     // the move itself could cause a workspace change if the window enters
     // the primary monitor
+
+    // Get workspace object if not provided
+    if (!workspace) {
+        if (workspaceIndex >= 0)
+            workspace = global.workspace_manager.get_workspace_by_index(workspaceIndex);
+
+        // Fallback: try monitor-specific active workspace
+        if (!workspace)
+            workspace = global.workspace_manager.get_active_workspace_for_monitor(monitorIndex);
+
+        // Final fallback
+        if (!workspace) {
+            console.error(`[moveWindowToMonitorAndWorkspace] No valid workspace for index ${workspaceIndex}`);
+            return;
+        }
+    }
+
     if (window.get_monitor() !== monitorIndex) {
         // Wait for the monitor change to take effect
         const id = global.display.connect('window-entered-monitor',
             (dsp, num, w) => {
                 if (w !== window)
                     return;
-                window.change_workspace_by_index(workspaceIndex, append);
+                // Use workspace object to avoid index confusion in per-monitor mode
+                window.change_workspace(workspace);
                 global.display.disconnect(id);
             });
         window.move_to_monitor(monitorIndex);
     } else {
-        window.change_workspace_by_index(workspaceIndex, append);
+        // Use workspace object to avoid index confusion in per-monitor mode
+        window.change_workspace(workspace);
     }
 }
 

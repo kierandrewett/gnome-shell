@@ -12,7 +12,7 @@ const DISPLAY_TIMEOUT = 600;
 
 export const MonitorWorkspaceSwitcherPopup = GObject.registerClass(
 class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
-    constructor(constraint) {
+    constructor(constraint, monitorIndex) {
         super({
             offscreen_redirect: Clutter.OffscreenRedirect.ALWAYS,
             x_expand: true,
@@ -21,6 +21,7 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
             y_align: Clutter.ActorAlign.END,
         });
         this.add_constraint(constraint);
+        this._monitorIndex = monitorIndex;
 
         this._list = new St.BoxLayout({
             style_class: 'workspace-switcher',
@@ -28,17 +29,53 @@ class MonitorWorkspaceSwitcherPopup extends Clutter.Actor {
         this.add_child(this._list);
     }
 
+    _isPerMonitorMode() {
+        const workspaceManager = global.workspace_manager;
+        // Check property first, fall back to API availability
+        if (workspaceManager.per_monitor_workspaces !== undefined)
+            return workspaceManager.per_monitor_workspaces;
+        // If property undefined, detect by API existence
+        return typeof workspaceManager.get_workspaces_for_monitor === 'function';
+    }
+
     redisplay(activeWorkspaceIndex) {
         const workspaceManager = global.workspace_manager;
 
         this._list.destroy_all_children();
 
-        for (let i = 0; i < workspaceManager.n_workspaces; i++) {
+        let numWorkspaces = workspaceManager.n_workspaces;
+        let workspacesToShow = [];
+
+        // In per-monitor mode, show only workspaces for this monitor
+        // if (isPerMonitorMode && typeof workspaceManager.get_workspaces_for_monitor === 'function') {
+        try {
+            const workspacesForMonitor = workspaceManager.get_workspaces_for_monitor(this._monitorIndex);
+            if (workspacesForMonitor && workspacesForMonitor.length > 0) {
+                workspacesToShow = workspacesForMonitor.map(ws => ws.index());
+                numWorkspaces = workspacesToShow.length;
+            } else {
+                // Fallback: show all workspaces
+                for (let i = 0; i < numWorkspaces; i++)
+                    workspacesToShow.push(i);
+            }
+        } catch (e) {
+            // API not available or error, show all workspaces
+            logError(e, 'Error getting workspaces for monitor');
+            for (let i = 0; i < numWorkspaces; i++)
+                workspacesToShow.push(i);
+        }
+        // } else {
+        //     // Classic mode: show all workspaces
+        //     for (let i = 0; i < numWorkspaces; i++)
+        //         workspacesToShow.push(i);
+        // }
+
+        for (let i = 0; i < numWorkspaces; i++) {
             const indicator = new St.Bin({
                 style_class: 'ws-switcher-indicator',
             });
 
-            if (i === activeWorkspaceIndex)
+            if (workspacesToShow[i] === activeWorkspaceIndex)
                 indicator.add_style_pseudo_class('active');
 
             this._list.add_child(indicator);
@@ -52,6 +89,7 @@ class WorkspaceSwitcherPopup extends Clutter.Actor {
         super();
 
         this._timeoutId = 0;
+        this._currentMonitor = Main.layoutManager.primaryIndex;
 
         Main.uiGroup.add_child(this);
 
@@ -59,12 +97,12 @@ class WorkspaceSwitcherPopup extends Clutter.Actor {
 
         if (Meta.prefs_get_workspaces_only_on_primary()) {
             const constraint = new Layout.MonitorConstraint({primary: true});
-            this.add_child(new MonitorWorkspaceSwitcherPopup(constraint));
+            this.add_child(new MonitorWorkspaceSwitcherPopup(constraint, Main.layoutManager.primaryIndex));
         } else {
             const monitors = Main.layoutManager.monitors;
             monitors.forEach((_, index) => {
                 const constraint = new Layout.MonitorConstraint({index});
-                this.add_child(new MonitorWorkspaceSwitcherPopup(constraint));
+                this.add_child(new MonitorWorkspaceSwitcherPopup(constraint, index));
             });
         }
 
@@ -76,12 +114,22 @@ class WorkspaceSwitcherPopup extends Clutter.Actor {
     }
 
     _redisplayAllPopups() {
-        for (const popup of this)
-            popup.redisplay(this._activeWorkspaceIndex);
+        const isPerMonitorMode = this.first_child?._isPerMonitorMode?.() || false;
+
+        for (const popup of this) {
+            // In per-monitor mode, only show/redisplay the popup for the current monitor
+            if (isPerMonitorMode && popup._monitorIndex !== this._currentMonitor) {
+                popup.hide();
+            } else {
+                popup.show();
+                popup.redisplay(this._activeWorkspaceIndex);
+            }
+        }
     }
 
-    display(activeWorkspaceIndex) {
+    display(activeWorkspaceIndex, currentMonitor) {
         this._activeWorkspaceIndex = activeWorkspaceIndex;
+        this._currentMonitor = currentMonitor !== undefined ? currentMonitor : Main.layoutManager.primaryIndex;
 
         if (this._timeoutId !== 0)
             GLib.source_remove(this._timeoutId);
