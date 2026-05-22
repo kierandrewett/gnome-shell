@@ -838,7 +838,7 @@ class UIWindowSelectorWindowContent extends Clutter.Actor {
         this._bufferRect = window.get_buffer_rect();
         this._bufferScale = actor.get_resource_scale();
         this._actor = new Clutter.Actor({
-            content: actor.paint_to_content(null),
+            content: Shell.Screenshot.paint_window_actor_to_content(actor),
         });
         this.add_child(this._actor);
 
@@ -1483,7 +1483,7 @@ export const ScreenshotUI = GObject.registerClass({
             async (_display, window, _event, _binding) => {
                 try {
                     const actor = window.get_compositor_private();
-                    const content = actor.paint_to_content(null);
+                    const content = Shell.Screenshot.paint_window_actor_to_content(actor);
                     const texture = content.get_texture();
 
                     await captureScreenshot(texture, null, 1, null);

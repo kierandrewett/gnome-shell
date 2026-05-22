@@ -2301,6 +2301,66 @@ shell_screenshot_composite_to_stream_finish (GAsyncResult  *result,
   return g_task_propagate_pointer (G_TASK (result), error);
 }
 
+/**
+ * shell_screenshot_paint_window_actor_to_content:
+ * @actor: the #MetaWindowActor to paint
+ *
+ * Like meta_window_actor_paint_to_content(), but paints into an FP16
+ * BT.2020/PQ texture when the actor is on an HDR output. Falls back to
+ * the standard 8-bit paint when no HDR view is involved or when the
+ * format-aware Mutter API is not available.
+ *
+ * Returns: (transfer full) (nullable): a new #ClutterContent, or %NULL on error.
+ */
+ClutterContent *
+shell_screenshot_paint_window_actor_to_content (MetaWindowActor *actor)
+{
+  g_return_val_if_fail (META_IS_WINDOW_ACTOR (actor), NULL);
+
+#if defined(HAVE_HDR_SCREENSHOTS) && \
+    defined(HAVE_META_WINDOW_ACTOR_PAINT_TO_CONTENT_WITH_FORMAT)
+  {
+    GList *views = clutter_actor_peek_stage_views (CLUTTER_ACTOR (actor));
+    gboolean any_hdr = FALSE;
+
+    for (GList *l = views; l; l = l->next)
+      {
+        if (view_is_hdr (l->data))
+          {
+            any_hdr = TRUE;
+            break;
+          }
+      }
+
+    if (any_hdr)
+      {
+        ClutterContext *ctx =
+          clutter_actor_get_context (CLUTTER_ACTOR (actor));
+        g_autoptr (ClutterColorState) cs = NULL;
+        g_autoptr (GError) error = NULL;
+        ClutterContent *content;
+
+        cs = clutter_color_state_params_new_full (ctx,
+                                                  CLUTTER_COLORSPACE_BT2020,
+                                                  CLUTTER_TRANSFER_FUNCTION_PQ,
+                                                  NULL,
+                                                  0.f, 0.005f, 10000.f,
+                                                  203.f, 10000.f);
+        content = meta_window_actor_paint_to_content_with_format (
+          actor, NULL, COGL_PIXEL_FORMAT_RGBA_FP_16161616, cs, &error);
+        if (content)
+          return content;
+
+        g_warning ("Failed to paint HDR window content: %s",
+                   error ? error->message : "(unknown)");
+      }
+  }
+#endif
+
+  return meta_window_actor_paint_to_content (META_WINDOW_ACTOR (actor),
+                                             NULL, NULL);
+}
+
 ShellScreenshot *
 shell_screenshot_new (void)
 {

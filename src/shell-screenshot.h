@@ -1,6 +1,7 @@
 /* -*- mode: C; c-file-style: "gnu"; indent-tabs-mode: nil; -*- */
 #pragma once
 
+#include <meta/meta-window-actor.h>
 #include <mtk/mtk.h>
 
 /**
@@ -88,3 +89,5 @@ void shell_screenshot_composite_to_stream (CoglTexture         *texture,
                                            gpointer             user_data);
 GdkPixbuf *shell_screenshot_composite_to_stream_finish (GAsyncResult  *result,
                                                         GError       **error);
+
+ClutterContent *shell_screenshot_paint_window_actor_to_content (MetaWindowActor *actor);
