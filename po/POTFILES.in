@@ -42,6 +42,7 @@ js/ui/extensionSystem.js
 js/ui/inhibitShortcutsDialog.js
 js/ui/kbdA11yDialog.js
 js/ui/keyboard.js
+js/ui/keyboardOsd.js
 js/ui/lookingGlass.js
 js/ui/main.js
 js/ui/messageList.js

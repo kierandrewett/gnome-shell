@@ -19,6 +19,7 @@ import * as ExtensionDownloader from './extensionDownloader.js';
 import * as InputMethod from '../misc/inputMethod.js';
 import * as Introspect from '../misc/introspect.js';
 import * as Keyboard from './keyboard.js';
+import * as KeyboardOsd from './keyboardOsd.js';
 import * as MessageTray from './messageTray.js';
 import * as OsdWindow from './osdWindow.js';
 import * as OsdMonitorLabeler from './osdMonitorLabeler.js';
@@ -98,6 +99,7 @@ export let timeLimitsManager = null;
 export let timeLimitsDispatcher = null;
 export let brightnessManager = null;
 export let brightnessDBus = null;
+export let keyboardOsd = null;
 
 let _startDate;
 let _defaultCssStylesheet = null;
@@ -250,6 +252,7 @@ async function _initializeUI() {
     notificationDaemon = new NotificationDaemon.NotificationDaemon();
     windowAttentionHandler = new WindowAttentionHandler.WindowAttentionHandler();
     componentManager = new Components.ComponentManager();
+    keyboardOsd = new KeyboardOsd.KeyboardOsdManager();
 
     introspectService = new Introspect.IntrospectService();
 
