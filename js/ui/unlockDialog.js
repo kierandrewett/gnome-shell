@@ -572,6 +572,9 @@ export const UnlockDialog = GObject.registerClass({
         clickGesture.connect('recognize', () => this._showPrompt());
         this.add_action(clickGesture);
 
+        global.backend.connectObject('lid-is-closed-changed',
+            this._showPrompt.bind(this), this);
+
         // Background
         this._backgroundGroup = new Clutter.Actor();
         this.add_child(this._backgroundGroup);
