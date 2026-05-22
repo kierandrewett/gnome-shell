@@ -746,6 +746,19 @@ do_grab_hdr_stage_content (ClutterStage       *stage,
                                                    NULL);
 }
 
+/* Defined in the second HDR block below; forward-declared here so the window
+ * screenshot path can use it. */
+static void hdr_composite_cursor (uint16_t *hdr_pixels,
+                                  int       hdr_width,
+                                  int       hdr_height,
+                                  const uint8_t *cursor_argb,
+                                  int       cursor_width,
+                                  int       cursor_height,
+                                  int       cursor_stride,
+                                  int       dst_x,
+                                  int       dst_y,
+                                  float     cursor_pixel_scale);
+
 #endif /* HAVE_HDR_SCREENSHOTS */
 
 static void
@@ -1135,6 +1148,126 @@ grab_screenshot_content (ShellScreenshot *screenshot,
   g_task_return_pointer (result, g_steal_pointer (&content), g_object_unref);
 }
 
+#if defined(HAVE_HDR_SCREENSHOTS) && \
+    defined(HAVE_META_WINDOW_ACTOR_PAINT_TO_CONTENT_WITH_FORMAT)
+
+/*
+ * Composite the cursor onto an HDR window screenshot. Mirrors draw_cursor_image
+ * but writes into the FP16 PQ-encoded buffer via the software hdr_composite_cursor
+ * helper instead of cairo.
+ */
+static void
+hdr_window_draw_cursor (ShellScreenshot *screenshot,
+                        MtkRectangle     area,
+                        float            resource_scale)
+{
+  MetaBackend *backend = shell_global_get_backend (shell_global_get ());
+  MetaCursorTracker *tracker = meta_backend_get_cursor_tracker (backend);
+  CoglTexture *cursor_texture = meta_cursor_tracker_get_sprite (tracker);
+  graphene_point_t point;
+  int xhot, yhot, cw, ch, cstride;
+  g_autofree uint8_t *cursor_argb = NULL;
+  float cursor_scale_inv;
+  int dst_x, dst_y;
+
+  if (!cursor_texture)
+    return;
+
+  meta_cursor_tracker_get_pointer (tracker, &point, NULL);
+  if (!mtk_rectangle_contains_point (&area, (int) point.x, (int) point.y))
+    return;
+
+  meta_cursor_tracker_get_hot (tracker, &xhot, &yhot);
+  cw = cogl_texture_get_width (cursor_texture);
+  ch = cogl_texture_get_height (cursor_texture);
+  cstride = cw * 4;
+  cursor_argb = g_malloc ((size_t) cstride * (size_t) ch);
+  cogl_texture_get_data (cursor_texture, COGL_PIXEL_FORMAT_CAIRO_ARGB32_COMPAT,
+                         cstride, cursor_argb);
+
+  /*
+   * Cursor sprite is in "monitor pixels"; the FP16 buffer is in window
+   * resource-scale pixels. hdr_composite_cursor scales the sprite back to
+   * destination pixels using cursor_pixel_scale = scale (sprite->dst is
+   * 1 / scale). We provide that ratio as cursor_pixel_scale.
+   */
+  cursor_scale_inv = meta_cursor_tracker_get_scale (tracker);
+  if (cursor_scale_inv <= 0.f)
+    cursor_scale_inv = 1.f;
+
+  dst_x = (int) (((point.x - xhot) - area.x) * resource_scale + 0.5f);
+  dst_y = (int) (((point.y - yhot) - area.y) * resource_scale + 0.5f);
+
+  hdr_composite_cursor (screenshot->hdr_pixels,
+                        screenshot->hdr_width,
+                        screenshot->hdr_height,
+                        cursor_argb, cw, ch, cstride,
+                        dst_x, dst_y,
+                        cursor_scale_inv / resource_scale);
+}
+
+static gboolean
+try_grab_hdr_window_screenshot (ShellScreenshot     *screenshot,
+                                MetaWindow          *window,
+                                ClutterActor        *window_actor,
+                                ShellScreenshotFlag  flags)
+{
+  ClutterStage *stage = shell_global_get_stage (screenshot->global);
+  g_autoptr (ClutterColorState) hdr_color_state = NULL;
+  g_autoptr (ClutterContent) content = NULL;
+  g_autoptr (GError) error = NULL;
+  CoglTexture *texture;
+  int tex_w, tex_h, stride;
+
+  hdr_color_state =
+    pick_screenshot_color_state (stage, &screenshot->screenshot_area);
+  if (!hdr_color_state)
+    return FALSE;
+
+  content = meta_window_actor_paint_to_content_with_format (
+    META_WINDOW_ACTOR (window_actor),
+    NULL,
+    COGL_PIXEL_FORMAT_RGBA_FP_16161616,
+    hdr_color_state,
+    &error);
+  if (!content)
+    {
+      g_warning ("Failed to capture HDR window: %s",
+                 error ? error->message : "(unknown)");
+      return FALSE;
+    }
+
+  texture = clutter_texture_content_get_texture (CLUTTER_TEXTURE_CONTENT (content));
+  if (!texture)
+    return FALSE;
+
+  tex_w = cogl_texture_get_width (texture);
+  tex_h = cogl_texture_get_height (texture);
+  stride = tex_w * 4 * (int) sizeof (uint16_t);
+
+  screenshot->hdr_pixels = g_malloc ((size_t) stride * (size_t) tex_h);
+  screenshot->hdr_width = tex_w;
+  screenshot->hdr_height = tex_h;
+  screenshot->hdr_stride = stride;
+  screenshot->is_hdr = TRUE;
+
+  cogl_texture_get_data (texture, COGL_PIXEL_FORMAT_RGBA_FP_16161616, stride,
+                         (uint8_t *) screenshot->hdr_pixels);
+
+  if (flags & SHELL_SCREENSHOT_FLAG_INCLUDE_CURSOR)
+    {
+      float resource_scale = 1.f;
+      if (meta_window_get_client_type (window) == META_WINDOW_CLIENT_TYPE_WAYLAND)
+        resource_scale = clutter_actor_get_resource_scale (window_actor);
+      hdr_window_draw_cursor (screenshot, screenshot->screenshot_area,
+                              resource_scale);
+    }
+
+  return TRUE;
+}
+
+#endif /* HDR + format-aware meta_window_actor */
+
 static void
 grab_window_screenshot (ShellScreenshot     *screenshot,
                         ShellScreenshotFlag  flags,
@@ -1156,6 +1289,21 @@ grab_window_screenshot (ShellScreenshot     *screenshot,
     meta_window_frame_rect_to_client_rect (window, &rect, &rect);
 
   screenshot->screenshot_area = rect;
+
+#if defined(HAVE_HDR_SCREENSHOTS) && \
+    defined(HAVE_META_WINDOW_ACTOR_PAINT_TO_CONTENT_WITH_FORMAT)
+  if (try_grab_hdr_window_screenshot (screenshot, window, window_actor, flags))
+    {
+      screenshot->datetime = g_date_time_new_now_local ();
+      g_signal_emit (screenshot, signals[SCREENSHOT_TAKEN], 0, &rect);
+
+      task = g_task_new (screenshot, NULL, on_screenshot_written, result);
+      g_task_set_source_tag (task, grab_window_screenshot);
+      g_task_run_in_thread (task, write_screenshot_thread);
+      g_object_unref (task);
+      return;
+    }
+#endif
 
   screenshot->image = meta_window_actor_get_image (META_WINDOW_ACTOR (window_actor),
                                                    NULL);

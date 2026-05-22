@@ -160,8 +160,14 @@ if have_hdr_screenshots
     dependencies: libpng_dep,
     prefix: '#include <png.h>'
   )
+  have_meta_window_actor_paint_to_content_with_format = cc.has_function(
+    'meta_window_actor_paint_to_content_with_format',
+    dependencies: mutter_dep,
+    prefix: '#include <meta/meta-window-actor.h>'
+  )
 else
   have_png_set_cicp = false
+  have_meta_window_actor_paint_to_content_with_format = false
 endif
 
 cdata = configuration_data()
@@ -175,6 +181,8 @@ cdata.set('HAVE_SYSTEMD', have_systemd)
 cdata.set('HAVE_XWAYLAND', have_xwayland)
 cdata.set('HAVE_HDR_SCREENSHOTS', have_hdr_screenshots)
 cdata.set('HAVE_PNG_SET_CICP', have_png_set_cicp)
+cdata.set('HAVE_META_WINDOW_ACTOR_PAINT_TO_CONTENT_WITH_FORMAT',
+          have_meta_window_actor_paint_to_content_with_format)
 
 cdata.set('HAVE_FDWALK', cc.has_function('fdwalk'))
 cdata.set('HAVE_MALLINFO', cc.has_function('mallinfo'))
