@@ -176,7 +176,7 @@ export class ScreenShield extends Signals.EventEmitter {
 
     _activateDialog() {
         if (this._isLocked) {
-            this._ensureUnlockDialog(true /* allowCancel */);
+            this._ensureUnlockDialog();
             this._dialog.activate();
         } else {
             this.deactivate(true /* animate */);
@@ -323,7 +323,8 @@ export class ScreenShield extends Signals.EventEmitter {
         this.actor.show();
         this._isGreeter = Main.sessionMode.isGreeter;
         this._isLocked = true;
-        this._ensureUnlockDialog(true);
+        this._lockScreenState = MessageTray.State.SHOWN;
+        this._ensureUnlockDialog();
     }
 
     _hideLockScreenComplete() {
@@ -397,7 +398,7 @@ export class ScreenShield extends Signals.EventEmitter {
         this._showPointer();
     }
 
-    _ensureUnlockDialog(allowCancel) {
+    _ensureUnlockDialog() {
         if (!this._dialog) {
             const constructor = Main.sessionMode.unlockDialog;
             if (!constructor) {
@@ -421,7 +422,6 @@ export class ScreenShield extends Signals.EventEmitter {
                 'wake-up-screen', this._wakeUpScreen.bind(this));
         }
 
-        this._dialog.allowCancel = allowCancel;
         if (this._isGreeter)
             this._dialog.activate();
         else
@@ -587,7 +587,7 @@ export class ScreenShield extends Signals.EventEmitter {
         if (this._activationTime === 0)
             this._activationTime = GLib.get_monotonic_time();
 
-        if (!this._ensureUnlockDialog(true))
+        if (!this._ensureUnlockDialog())
             return;
 
         this.actor.show();
