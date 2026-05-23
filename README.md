@@ -1,5 +1,9 @@
 # GNOME Shell — kierandrewett fork
 
+**Used by:** [kierandrewett/screen-mirror](https://github.com/kierandrewett/screen-mirror)
+— a cursor-following projector mirror that drives a shell-side hook
+via `Shell.Eval` (which needs this fork's `unsafe-mode` patch).
+
 This is a personal fork of [GNOME Shell](https://gitlab.gnome.org/GNOME/gnome-shell)
 that removes a handful of security/permission gates so the shell can be
 driven and extended more freely from local code. **Don't run this on a
