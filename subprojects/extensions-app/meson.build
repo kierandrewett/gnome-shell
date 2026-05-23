@@ -1,5 +1,7 @@
 project('gnome-extensions-app',
-  version: '49.6',
+  # kierandrewett/gnome-shell jailbreak: must track parent project version
+  # so the version-match assertion in ../../meson.build passes.
+  version: '49.6+kdr',
   meson_version: '>= 0.58.0',
   license: 'GPL-2.0-or-later',
 )

@@ -1,5 +1,9 @@
 project('gnome-shell', 'c',
-  version: '49.6',
+  # kierandrewett/gnome-shell jailbreak: build metadata suffix surfaces in
+  # `gnome-shell --version`, the org.gnome.Shell.ShellVersion D-Bus
+  # property, and Settings > About > GNOME Version, so it's obvious at a
+  # glance that this is the patched fork rather than stock 49.6.
+  version: '49.6+kdr',
   meson_version: '>= 1.3.0',
   license: 'GPL-2.0-or-later',
 )

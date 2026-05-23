@@ -59,6 +59,21 @@ backend used for "Allow / Deny" prompts. Effect:
   unattended (no UI, no portal involvement) — see the `screen-mirror`
   consumer for an example.
 
+### 4. Version string branded `49.6+kdr`
+*File:* `meson.build`
+
+`project()` version is bumped from `49.6` to `49.6+kdr`. This makes the
+fork visibly identifiable everywhere PACKAGE_VERSION shows up:
+
+- `gnome-shell --version` → `GNOME Shell 49.6+kdr`
+- `org.gnome.Shell.ShellVersion` D-Bus property → `49.6+kdr`
+- Settings → About → GNOME Version → `49.6+kdr`
+
+`PACKAGE_VERSION.split('.')[0]` still returns `"49"`, so any code that
+extracts the major version (e.g. extension downloader URLs) keeps
+working. Extension version validation is bypassed anyway (patch 2), so
+the `+kdr` suffix doesn't disqualify any extensions.
+
 ## Building / installing
 
 The accompanying RPM build (`fork-build/` in the consumer repo) applies
