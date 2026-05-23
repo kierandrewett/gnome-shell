@@ -42,3 +42,12 @@
 
 /* Whether GNOME Shell is built with XWayland support */
 #mesondefine HAVE_XWAYLAND
+
+/* Whether GNOME Shell is built with HDR screenshot support */
+#mesondefine HAVE_HDR_SCREENSHOTS
+
+/* Whether libpng exports png_set_cICP (1.6.46+) */
+#mesondefine HAVE_PNG_SET_CICP
+
+/* Whether mutter exports meta_window_actor_paint_to_content_with_format */
+#mesondefine HAVE_META_WINDOW_ACTOR_PAINT_TO_CONTENT_WITH_FORMAT

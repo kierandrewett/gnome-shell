@@ -42,6 +42,10 @@
         which case the screenshot will be saved in the $XDG_PICTURES_DIR
         or the home directory if it doesn't exist. The filename used
         to save the screenshot will be returned in @filename_used.
+        When the captured area intersects an HDR-enabled monitor,
+        the PNG is emitted as 16-bit RGBA with a cICP chunk
+        (BT.2020 primaries, PQ transfer); otherwise the existing
+        8-bit sRGB PNG is produced.
     -->
     <method name="Screenshot">
       <arg type="b" direction="in" name="include_cursor"/>
@@ -67,6 +71,10 @@
         which case the screenshot will be saved in the $XDG_PICTURES_DIR
         or the home directory if it doesn't exist. The filename used
         to save the screenshot will be returned in @filename_used.
+        When the captured area intersects an HDR-enabled monitor,
+        the PNG is emitted as 16-bit RGBA with a cICP chunk
+        (BT.2020 primaries, PQ transfer); otherwise the existing
+        8-bit sRGB PNG is produced.
     -->
     <method name="ScreenshotWindow">
       <arg type="b" direction="in" name="include_frame"/>
@@ -95,6 +103,10 @@
         which case the screenshot will be saved in the $XDG_PICTURES_DIR
         or the home directory if it doesn't exist. The filename used
         to save the screenshot will be returned in @filename_used.
+        When the captured area intersects an HDR-enabled monitor,
+        the PNG is emitted as 16-bit RGBA with a cICP chunk
+        (BT.2020 primaries, PQ transfer); otherwise the existing
+        8-bit sRGB PNG is produced.
     -->
     <method name="ScreenshotArea">
       <arg type="i" direction="in" name="x"/>
