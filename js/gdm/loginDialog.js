@@ -27,9 +27,9 @@ import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
+import * as AuthMenuButton from './authMenuButton.js';
 import * as AuthPrompt from './authPrompt.js';
 import * as Batch from './batch.js';
-import * as BoxPointer from '../ui/boxpointer.js';
 import * as CtrlAltTab from '../ui/ctrlAltTab.js';
 import * as GdmUtil from './util.js';
 import * as Layout from '../ui/layout.js';
@@ -45,8 +45,11 @@ import * as A11y from '../ui/status/accessibility.js';
 
 const _FADE_ANIMATION_TIME = 250;
 const _SCROLL_ANIMATION_TIME = 500;
+const _FIXED_TOP_ACTOR_HEIGHT = 550;
 const _TIMED_LOGIN_IDLE_THRESHOLD = 5.0;
 const _CONFLICTING_SESSION_DIALOG_TIMEOUT = 60;
+const _PRIMARY_LOGIN_METHOD_SECTION_NAME = _('Login Options');
+const _SESSION_TYPE_SECTION_NAME = _('Session Type');
 
 const N_A11Y_MENU_COLUMNS = 2;
 
@@ -314,103 +317,6 @@ const UserList = GObject.registerClass({
     }
 });
 
-const SessionMenuButton = GObject.registerClass({
-    Signals: {'session-activated': {param_types: [GObject.TYPE_STRING]}},
-}, class SessionMenuButton extends St.Bin {
-    _init() {
-        const button = new St.Button({
-            style_class: 'login-dialog-button login-dialog-session-list-button',
-            icon_name: 'cog-wheel-symbolic',
-            reactive: true,
-            track_hover: true,
-            can_focus: true,
-            accessible_name: _('Choose Session'),
-            accessible_role: Atk.Role.MENU,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-
-        super._init({child: button});
-        this._button = button;
-
-        this._menu = new PopupMenu.PopupMenu(this._button, 0, St.Side.BOTTOM);
-        Main.uiGroup.add_child(this._menu.actor);
-        this._menu.actor.hide();
-
-        this._menu.connect('open-state-changed', (menu, isOpen) => {
-            if (isOpen)
-                this._button.add_style_pseudo_class('active');
-            else
-                this._button.remove_style_pseudo_class('active');
-        });
-
-        this._manager = new PopupMenu.PopupMenuManager(this._button,
-            {actionMode: Shell.ActionMode.NONE});
-        this._manager.addMenu(this._menu);
-
-        this._button.connect('clicked', () => this._menu.toggle());
-
-        this._items = new Map();
-        this._activeSessionId = null;
-        this._populate();
-    }
-
-    updateSensitivity(sensitive) {
-        this._button.reactive = sensitive;
-        this._button.can_focus = sensitive;
-        this.opacity = sensitive ? 255 : 0;
-        this._menu.close(BoxPointer.PopupAnimation.NONE);
-    }
-
-    _updateOrnament() {
-        for (const itemId of this._items.keys()) {
-            if (itemId === this._activeSessionId)
-                this._items.get(itemId).setOrnament(PopupMenu.Ornament.DOT);
-            else
-                this._items.get(itemId).setOrnament(PopupMenu.Ornament.NO_DOT);
-        }
-    }
-
-    setActiveSession(sessionId) {
-        if (sessionId === this._activeSessionId)
-            return;
-
-        this._activeSessionId = sessionId;
-        this._updateOrnament();
-    }
-
-    close() {
-        this._menu.close();
-    }
-
-    _populate() {
-        const ids = Gdm.get_session_ids();
-
-        if (ids.length <= 1) {
-            this._button.hide();
-            return;
-        }
-
-        const sessions = ids.map(id => {
-            const [sessionName] = Gdm.get_session_name_and_description(id);
-            return {id, sessionName};
-        });
-
-        sessions.sort((a, b) => a.sessionName.localeCompare(b.sessionName));
-
-        for (const {id, sessionName} of sessions) {
-            const item = new PopupMenu.PopupMenuItem(sessionName);
-            this._menu.addMenuItem(item);
-            this._items.set(id, item);
-
-            item.connect('activate', () => {
-                this.setActiveSession(id);
-                this.emit('session-activated', this._activeSessionId);
-            });
-        }
-    }
-});
-
 const A11yMenuButton = GObject.registerClass(
 class A11yMenuButton extends St.Button {
     constructor() {
@@ -546,7 +452,10 @@ export const LoginDialog = GObject.registerClass({
         this._gdmClient = new Gdm.Client();
 
         try {
-            this._gdmClient.set_enabled_extensions([Gdm.UserVerifierChoiceList.interface_info().name]);
+            this._gdmClient.set_enabled_extensions([
+                Gdm.UserVerifierChoiceList.interface_info().name,
+                Gdm.UserVerifierCustomJSON.interface_info().name,
+            ]);
         } catch {
         }
 
@@ -590,6 +499,9 @@ export const LoginDialog = GObject.registerClass({
         this._authPrompt = new AuthPrompt.AuthPrompt(this._gdmClient, AuthPrompt.AuthPromptMode.UNLOCK_OR_LOG_IN);
         this._authPrompt.connect('prompted', this._onPrompted.bind(this));
         this._authPrompt.connect('reset', this._onReset.bind(this));
+        this._authPrompt.connect('verification-complete', this._onVerificationComplete.bind(this));
+        this._authPrompt.connect('loading', this._onLoading.bind(this));
+        this._authPrompt.connect('mechanisms-changed', this._onMechanismsChanged.bind(this));
         this._authPrompt.hide();
         this.add_child(this._authPrompt);
 
@@ -643,14 +555,7 @@ export const LoginDialog = GObject.registerClass({
         });
         this.add_child(this._bottomButtonGroup);
 
-        this._sessionMenuButton = new SessionMenuButton();
-        this._sessionMenuButton.connect('session-activated',
-            (list, sessionId) => {
-                this._greeter.call_select_session_sync(sessionId, null);
-            });
-        this._sessionMenuButton.opacity = 0;
-        this._sessionMenuButton.show();
-        this._bottomButtonGroup.add_child(this._sessionMenuButton);
+        this._createAuthMenuButton();
 
         this._a11yMenuButton = new A11yMenuButton();
         this._bottomButtonGroup.add_child(this._a11yMenuButton);
@@ -684,6 +589,69 @@ export const LoginDialog = GObject.registerClass({
         // focus later
         Main.layoutManager.connectObject('startup-complete',
             this._updateDisableUserList.bind(this), this);
+    }
+
+    _createAuthMenuButton() {
+        this._authMenuButton = new AuthMenuButton.AuthMenuButton({
+            accessible_name: _('Login Options'),
+            sectionOrder: [_PRIMARY_LOGIN_METHOD_SECTION_NAME, _SESSION_TYPE_SECTION_NAME],
+        });
+        this._authMenuButton.updateActive(false);
+
+        this._updateSessions();
+
+        this._authMenuButton.connect('active-item-changed', (_button, sectionName) => {
+            const item = this._authMenuButton.getActiveItem({sectionName});
+            if (!item)
+                return;
+
+            if (sectionName === _PRIMARY_LOGIN_METHOD_SECTION_NAME)
+                this._selectAuthMechanism(item);
+            else if (sectionName === _SESSION_TYPE_SECTION_NAME)
+                this._greeter.call_select_session_sync(item.id, null);
+
+            this._authMenuButton.closeMenu();
+        });
+        this._bottomButtonGroup.add_child(this._authMenuButton);
+    }
+
+    _updateSessions() {
+        this._authMenuButton.clearItems({
+            sectionName: _SESSION_TYPE_SECTION_NAME,
+        });
+
+        const ids = Gdm.get_session_ids();
+        if (ids.length <= 1)
+            return;
+
+        const sessions = ids.map(id => {
+            const [sessionName] = Gdm.get_session_name_and_description(id);
+            return {id, sessionName};
+        });
+
+        sessions.sort((a, b) => a.sessionName.localeCompare(b.sessionName));
+
+        for (const {id, sessionName} of sessions) {
+            this._authMenuButton.addItem({
+                sectionName: _SESSION_TYPE_SECTION_NAME,
+                name: sessionName,
+                id,
+            });
+        }
+    }
+
+    _selectAuthMechanism(authMechanism) {
+        const oldMechanism = this._selectedAuthMechanism;
+
+        if (authMechanism === oldMechanism)
+            return;
+
+        if (!this._authPrompt.selectMechanism(authMechanism)) {
+            this._authMenuButton.setActiveItem(oldMechanism);
+            return;
+        }
+
+        this._selectedAuthMechanism = authMechanism;
     }
 
     _getBannerAllocation(dialogBox) {
@@ -731,6 +699,28 @@ export const LoginDialog = GObject.registerClass({
         return actorBox;
     }
 
+    _getFixedTopActorAllocation(dialogBox, actor) {
+        const actorBox = new Clutter.ActorBox();
+
+        let [, , natWidth, natHeight] = actor.get_preferred_size();
+        const dialogWidth = dialogBox.x2 - dialogBox.x1;
+        const dialogHeight = dialogBox.y2 - dialogBox.y1;
+        const centerX = dialogBox.x1 + dialogWidth / 2;
+        const centerY = dialogBox.y1 + dialogHeight / 2;
+
+        const top = centerY - _FIXED_TOP_ACTOR_HEIGHT / 2;
+
+        natWidth = Math.min(natWidth, dialogWidth);
+        natHeight = Math.min(natHeight, dialogHeight);
+
+        actorBox.x1 = Math.floor(centerX - natWidth / 2);
+        actorBox.y1 = Math.floor(top);
+        actorBox.x2 = actorBox.x1 + natWidth;
+        actorBox.y2 = actorBox.y1 + natHeight;
+
+        return actorBox;
+    }
+
     _getCenterActorAllocation(dialogBox, actor) {
         const actorBox = new Clutter.ActorBox();
 
@@ -769,7 +759,7 @@ export const LoginDialog = GObject.registerClass({
         let authPromptAllocation = null;
         let authPromptWidth = 0;
         if (this._authPrompt.visible) {
-            authPromptAllocation = this._getCenterActorAllocation(dialogBox, this._authPrompt);
+            authPromptAllocation = this._getFixedTopActorAllocation(dialogBox, this._authPrompt);
             authPromptWidth = authPromptAllocation.x2 - authPromptAllocation.x1;
         }
 
@@ -1037,10 +1027,8 @@ export const LoginDialog = GObject.registerClass({
     }
 
     _onPrompted() {
-        const showSessionMenu = this._shouldShowSessionMenuButton();
+        this._authMenuButton.updateActive(this._shouldShowAuthMenu());
 
-        this._sessionMenuButton.updateSensitivity(showSessionMenu);
-        this._sessionMenuButton.visible = showSessionMenu;
         this._showPrompt();
     }
 
@@ -1065,9 +1053,8 @@ export const LoginDialog = GObject.registerClass({
         }
     }
 
-    _onReset(authPrompt, beginRequest) {
+    _onReset(authPrompt, resetType) {
         this._ensureGreeterProxy();
-        this._sessionMenuButton.updateSensitivity(true);
 
         const previousUser = this._user;
         this._user = null;
@@ -1077,11 +1064,11 @@ export const LoginDialog = GObject.registerClass({
             this._nextSignalId = 0;
         }
 
-        if (previousUser && beginRequest === AuthPrompt.BeginRequestType.REUSE_USERNAME) {
+        if (previousUser && resetType === AuthPrompt.ResetType.REUSE_USERNAME) {
             this._user = previousUser;
             this._authPrompt.setUser(this._user);
             this._authPrompt.begin({userName: previousUser.get_user_name()});
-        } else if (beginRequest === AuthPrompt.BeginRequestType.PROVIDE_USERNAME) {
+        } else if (resetType === AuthPrompt.ResetType.PROVIDE_USERNAME) {
             if (!this._disableUserList)
                 this._showUserList();
             else
@@ -1091,11 +1078,49 @@ export const LoginDialog = GObject.registerClass({
         }
     }
 
-    _onDefaultSessionChanged(client, sessionId) {
-        this._sessionMenuButton.setActiveSession(sessionId);
+    _onVerificationComplete() {
+        this._bottomButtonGroup.reactive = false;
+        this._bottomButtonGroup.can_focus = false;
+        this._bottomButtonGroup.ease({
+            opacity: 0,
+            duration: _FADE_ANIMATION_TIME,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
     }
 
-    _shouldShowSessionMenuButton() {
+    _onLoading(_authPrompt, isLoading) {
+        this._authMenuButton.reactive = !isLoading;
+    }
+
+    _onMechanismsChanged(_authPrompt, mechanisms, selectedMechanism) {
+        this._authMenuButton.clearItems({
+            sectionName: _PRIMARY_LOGIN_METHOD_SECTION_NAME,
+        });
+
+        if (mechanisms.length === 0)
+            return;
+
+        for (const m of mechanisms) {
+            if (GdmUtil.isSelectable(m)) {
+                this._authMenuButton.addItem({
+                    sectionName: _PRIMARY_LOGIN_METHOD_SECTION_NAME,
+                    ...m,
+                });
+            }
+        }
+
+        if (Object.keys(selectedMechanism).length > 0)
+            this._authMenuButton.setActiveItem(selectedMechanism);
+    }
+
+    _onDefaultSessionChanged(client, sessionId) {
+        this._authMenuButton.setActiveItem({
+            sectionName: _SESSION_TYPE_SECTION_NAME,
+            id: sessionId,
+        });
+    }
+
+    _shouldShowAuthMenu() {
         const visibleStatuses = [
             AuthPrompt.AuthPromptStatus.VERIFYING,
             AuthPrompt.AuthPromptStatus.VERIFICATION_FAILED,
@@ -1148,7 +1173,7 @@ export const LoginDialog = GObject.registerClass({
             () => {
                 this._authPrompt.disconnect(this._nextSignalId);
                 this._nextSignalId = 0;
-                this._authPrompt.updateSensitivity(false);
+                this._authPrompt.updateSensitivity({sensitive: false});
                 const answer = this._authPrompt.getAnswer();
                 this._user = this._userManager.get_user(answer);
                 this._authPrompt.clear();
@@ -1157,8 +1182,8 @@ export const LoginDialog = GObject.registerClass({
             });
         this._updateCancelButton();
 
-        this._sessionMenuButton.updateSensitivity(false);
-        this._authPrompt.updateSensitivity(true);
+        this._authMenuButton.updateActive(false);
+        this._authPrompt.updateSensitivity({sensitive: true});
         this._showPrompt();
     }
 
@@ -1469,8 +1494,7 @@ export const LoginDialog = GObject.registerClass({
         this._ensureUserListLoaded();
         this._authPrompt.hide();
         this._hideBannerView();
-        this._sessionMenuButton.close();
-        this._sessionMenuButton.hide();
+        this._authMenuButton.updateActive(false);
         this._setUserListExpanded(true);
         this._notListedButton.show();
         this._userList.grab_key_focus();
@@ -1576,10 +1600,6 @@ export const LoginDialog = GObject.registerClass({
 
     cancel() {
         this._authPrompt.cancel();
-    }
-
-    addCharacter(_unichar) {
-        // Don't allow type ahead at the login screen
     }
 
     finish(onComplete) {

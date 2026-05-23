@@ -2,14 +2,23 @@
 <gresources>
   <gresource prefix="/org/gnome/shell">
     <file>gdm/authList.js</file>
+    <file>gdm/authMenuButton.js</file>
     <file>gdm/authPrompt.js</file>
+    <file>gdm/authServices.js</file>
+    <file>gdm/authServicesLegacy.js</file>
+    <file>gdm/authServicesSSSDSwitchable.js</file>
     <file>gdm/batch.js</file>
+    <file>gdm/constants.js</file>
     <file>gdm/credentialManager.js</file>
+    <file>gdm/fingerprintManager.js</file>
     <file>gdm/loginDialog.js</file>
     <file>gdm/oVirt.js</file>
+    <file>gdm/passkeyDeviceManager.js</file>
     <file>gdm/realmd.js</file>
+    <file>gdm/smartcardManager.js</file>
     <file>gdm/util.js</file>
     <file>gdm/vmware.js</file>
+    <file>gdm/webLogin.js</file>
 
     <file>extensions/extension.js</file>
     <file>extensions/sharedInternals.js</file>
@@ -40,7 +49,6 @@
     <file>misc/permissionStore.js</file>
     <file>misc/signals.js</file>
     <file>misc/signalTracker.js</file>
-    <file>misc/smartcardManager.js</file>
     <file>misc/systemActions.js</file>
     <file>misc/timeLimitsManager.js</file>
     <file>misc/util.js</file>
@@ -101,6 +109,7 @@
     <file>ui/pointerWatcher.js</file>
     <file>ui/popupMenu.js</file>
     <file>ui/quickSettings.js</file>
+    <file>ui/qrCode.js</file>
     <file>ui/remoteSearch.js</file>
     <file>ui/ripples.js</file>
     <file>ui/runDialog.js</file>
