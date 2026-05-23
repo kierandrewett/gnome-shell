@@ -406,9 +406,12 @@ export class ExtensionManager extends Signals.EventEmitter {
         return extension.metadata.version === version;
     }
 
-    _isOutOfDate(extension) {
-        const [major] = Config.PACKAGE_VERSION.split('.');
-        return !extension.metadata['shell-version'].some(v => v.startsWith(major));
+    _isOutOfDate(_extension) {
+        // kierandrewett/gnome-shell jailbreak: always treat extensions as
+        // in-date so any extension loads regardless of its shell-version
+        // metadata. Equivalent to permanently setting the
+        // disable-extension-version-validation gsetting.
+        return false;
     }
 
     async loadExtension(extension) {
