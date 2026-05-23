@@ -632,6 +632,7 @@ var BaseAppView = GObject.registerClass({
         // Drag n' Drop
         this._lastOvershootCoord = -1;
         this._delayedMoveData = null;
+        this._dragging = false;
 
         this._dragBeginId = 0;
         this._dragEndId = 0;
@@ -657,7 +658,7 @@ var BaseAppView = GObject.registerClass({
     }
 
     _onScroll(actor, event) {
-        if (this._swipeTracker.canHandleScrollEvent(event))
+        if (!this._dragging && this._swipeTracker.canHandleScrollEvent(event))
             return Clutter.EVENT_PROPAGATE;
 
         if (!this._canScroll)
@@ -925,8 +926,10 @@ var BaseAppView = GObject.registerClass({
         this._dragMonitor = {
             dragMotion: this._onDragMotion.bind(this),
             dragDrop: this._onDragDrop.bind(this),
+            dragScroll: this._onDragScroll.bind(this),
         };
         DND.addDragMonitor(this._dragMonitor);
+        this._dragging = true;
         this._appGridLayout.showPageIndicators();
     }
 
@@ -966,18 +969,24 @@ var BaseAppView = GObject.registerClass({
         return DND.DragMotionResult.CONTINUE;
     }
 
+    _onDragScroll(event) {
+        this._onScroll(this._scrollView, event);
+    }
+
     _onDragEnd() {
         if (this._dragMonitor) {
             DND.removeDragMonitor(this._dragMonitor);
             this._dragMonitor = null;
         }
 
+        this._dragging = false;
         this._resetDragPageSwitch();
 
         this._appGridLayout.hidePageIndicators();
     }
 
     _onDragCancelled() {
+        this._dragging = false;
         // At this point, the positions aren't stored yet, thus _redisplay()
         // will move all items to their original positions
         this._redisplay();

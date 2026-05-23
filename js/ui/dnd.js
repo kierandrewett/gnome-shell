@@ -585,6 +585,13 @@ class _Draggable extends Signals.EventEmitter {
             event.type() === Clutter.EventType.TOUCH_UPDATE)
             this._updateDragPosition(event);
 
+        if (event.type() === Clutter.EventType.SCROLL) {
+            for (let i = 0; i < dragMonitors.length; i++) {
+                const scrollFunc = dragMonitors[i].dragScroll;
+                if (scrollFunc)
+                    scrollFunc(event);
+            }
+        }
         return Clutter.EVENT_PROPAGATE;
     }
 
