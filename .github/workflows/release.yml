@@ -1,0 +1,100 @@
+name: Build & release
+
+on:
+  push:
+    tags:
+      - 'kdr-*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag/release name to publish under (workflow_dispatch only)'
+        required: false
+        default: 'manual'
+
+permissions:
+  contents: write   # needed to create releases
+
+jobs:
+  build:
+    name: Build tarball + RPM (Fedora 43)
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:43
+      options: --user root
+
+    env:
+      # The tarball / RPM source name. Must match Source0 in
+      # packaging/gnome-shell.spec ("gnome-shell-49.6.tar.xz").
+      SRC_NAME: gnome-shell
+      SRC_VERSION: '49.6'
+
+    steps:
+      - name: Install tooling
+        run: |
+          set -eux
+          dnf install -y --setopt=install_weak_deps=False \
+              git tar xz gzip rpm-build dnf-plugins-core
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # The repo is the (already-patched) source tree. Produce a tarball
+      # whose top-level dir matches the spec's expected name.
+      - name: Build source tarball
+        run: |
+          set -eux
+          mkdir -p out
+          TARBALL="${SRC_NAME}-${SRC_VERSION}.tar.xz"
+          git archive --format=tar --prefix="${SRC_NAME}-${SRC_VERSION}/" HEAD \
+              | xz -T0 -9 > "out/${TARBALL}"
+          ls -lh out/
+
+      - name: Install gnome-shell build dependencies
+        run: |
+          set -eux
+          dnf builddep -y --setopt=install_weak_deps=False \
+              packaging/gnome-shell.spec
+
+      - name: Build RPM
+        run: |
+          set -eux
+          mkdir -p ~/rpmbuild/{SOURCES,SPECS,RPMS,SRPMS,BUILD,BUILDROOT}
+          cp "out/${SRC_NAME}-${SRC_VERSION}.tar.xz" ~/rpmbuild/SOURCES/
+          # Any extra .patch files the spec still references (Fedora's
+          # firefox / fingerprint downstream patches).
+          cp packaging/patches/*.patch ~/rpmbuild/SOURCES/ 2>/dev/null || true
+          cp packaging/gnome-shell.spec ~/rpmbuild/SPECS/
+          rpmbuild -bb \
+            --define "dist .kdr.fc43" \
+            ~/rpmbuild/SPECS/gnome-shell.spec
+          mkdir -p out/rpms
+          find ~/rpmbuild/RPMS -name '*.rpm' -exec cp {} out/rpms/ \;
+          ls -lh out/rpms/
+
+      - name: Stage artifacts
+        run: |
+          set -eux
+          mkdir -p release
+          cp "out/${SRC_NAME}-${SRC_VERSION}.tar.xz" release/
+          cp out/rpms/*.rpm release/
+          ls -lh release/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gnome-shell-jailbreak-${{ github.ref_name }}
+          path: release/*
+
+      - name: Create / update GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/*.tar.xz
+            release/*.rpm
