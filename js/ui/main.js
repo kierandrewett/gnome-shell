@@ -151,6 +151,11 @@ function _sessionUpdated() {
 
 /** @returns {void} */
 export async function start() {
+    // kierandrewett/gnome-shell jailbreak: enable unsafe-mode permanently
+    // so Shell.Eval and other privileged shell ops work without requiring
+    // a manual Looking Glass toggle.
+    global.context.unsafe_mode = true;
+
     globalThis.log = console.log;
     globalThis.logError = function (err, msg) {
         const args = [formatError(err)];
