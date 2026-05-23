@@ -40,14 +40,23 @@ export const ExtensionsService = class extends ServiceImplementation {
                     new GLib.Variant('(sa{sv})', params));
             });
 
-        this._proxy.connect('g-properties-changed', () => {
-            this._dbusImpl.emit_property_changed('UserExtensionsEnabled',
-                new GLib.Variant('b', this._proxy.UserExtensionsEnabled));
+        this._proxy.connect('g-properties-changed', (proxy, properties) => {
+            properties = properties.deepUnpack();
+            for (const prop in properties)
+                this._dbusImpl.emit_property_changed(prop, properties[prop]);
         });
     }
 
     get ShellVersion() {
         return this._proxy.ShellVersion;
+    }
+
+    get AutomaticUpdates() {
+        return this._proxy.AutomaticUpdates;
+    }
+
+    set AutomaticUpdates(enable) {
+        this._proxy.AutomaticUpdates = enable;
     }
 
     get UserExtensionsEnabled() {

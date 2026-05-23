@@ -43,6 +43,16 @@ export const ExtensionsWindow = GObject.registerClass({
 
         this.add_action_entries(
             [{
+                name: 'automatic-updates',
+                state: 'false',
+                change_state: (a, state) => {
+                    const {extensionManager} = this.application;
+                    extensionManager.automaticUpdates = state.get_boolean();
+                },
+            }, {
+                name: 'check-updates',
+                activate: () => this._requestUpdatesCheck(),
+            }, {
                 name: 'show-about',
                 activate: () => this._showAbout(),
             }, {
@@ -88,7 +98,10 @@ export const ExtensionsWindow = GObject.registerClass({
             () => this._checkUpdates());
         extensionManager.connect('notify::user-extensions-enabled',
             this._onUserExtensionsEnabledChanged.bind(this));
+        extensionManager.connect('notify::automatic-updates',
+            this._onAutomaticUpdatesChanged.bind(this));
         this._onUserExtensionsEnabledChanged();
+        this._onAutomaticUpdatesChanged();
 
         this._sortModel.model = extensionManager.extensions;
 
@@ -134,6 +147,11 @@ export const ExtensionsWindow = GObject.registerClass({
         extensionManager.openExtensionPrefs(extension.uuid, this._exportedHandle);
     }
 
+    _requestUpdatesCheck() {
+        const {extensionManager} = this.application;
+        extensionManager.checkForUpdates();
+    }
+
     _showAbout() {
         const [version] = Package.version.split(' ');
         const aboutDialog = Adw.AboutDialog.new_from_appdata(
@@ -173,6 +191,12 @@ export const ExtensionsWindow = GObject.registerClass({
         const {userExtensionsEnabled} = this.application.extensionManager;
         const action = this.lookup_action('user-extensions-enabled');
         action.set_state(new GLib.Variant('b', userExtensionsEnabled));
+    }
+
+    _onAutomaticUpdatesChanged() {
+        const {automaticUpdates} = this.application.extensionManager;
+        const action = this.lookup_action('automatic-updates');
+        action.set_state(new GLib.Variant('b', automaticUpdates));
     }
 
     _syncVisiblePage() {
