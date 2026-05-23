@@ -300,8 +300,6 @@ class DashIconsLayout extends Clutter.BoxLayout {
     }
 });
 
-const baseIconSizes = [16, 22, 24, 32, 48, 64];
-
 export const Dash = GObject.registerClass({
     Signals: {'icon-size-changed': {}},
 }, class Dash extends St.Widget {
@@ -318,7 +316,7 @@ export const Dash = GObject.registerClass({
     _init() {
         this._maxWidth = -1;
         this._maxHeight = -1;
-        this.iconSize = 64;
+        this.iconSize = Main.defaultIconSize;
         this._shownInitially = false;
 
         this._separator = null;
@@ -618,12 +616,14 @@ export const Dash = GObject.registerClass({
         const maxIconSize = Math.min(availWidth / iconChildren.length, availHeight);
 
         const scaleFactor = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const iconSizes = baseIconSizes.map(s => s * scaleFactor);
+        const iconSizes = Main.iconSizes.map(s => s * scaleFactor);
 
-        let newIconSize = baseIconSizes[0];
-        for (let i = 0; i < iconSizes.length; i++) {
-            if (iconSizes[i] <= maxIconSize)
-                newIconSize = baseIconSizes[i];
+        let newIconSize = Main.defaultIconSize;
+        for (let i = Main.defaultIconSizeIndex; i < iconSizes.length; i++) {
+            if (iconSizes[i] <= maxIconSize) {
+                newIconSize = Main.iconSizes[i];
+                break;
+            }
         }
 
         if (newIconSize === this.iconSize)

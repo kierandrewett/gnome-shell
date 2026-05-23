@@ -3,9 +3,8 @@ import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
+import * as Main from './main.js';
 import * as SwitcherPopup from './switcherPopup.js';
-
-const APP_ICON_SIZE = 96;
 
 export const SwitchMonitorPopup = GObject.registerClass(
 class SwitchMonitorPopup extends SwitcherPopup.SwitcherPopup {
@@ -107,7 +106,7 @@ class SwitchMonitorSwitcher extends SwitcherPopup.SwitcherList {
 
         const icon = new St.Icon({
             icon_name: item.icon,
-            icon_size: APP_ICON_SIZE,
+            icon_size: Main.defaultIconSize,
         });
         box.add_child(icon);
 

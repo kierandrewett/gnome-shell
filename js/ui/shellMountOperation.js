@@ -9,6 +9,7 @@ import St from 'gi://St';
 import * as Animation from './animation.js';
 import * as CheckBox from './checkBox.js';
 import * as Dialog from './dialog.js';
+import * as Main from './main.js';
 import * as MessageTray from './messageTray.js';
 import * as ModalDialog from './modalDialog.js';
 import * as Params from '../misc/params.js';
@@ -16,9 +17,6 @@ import * as ShellEntry from './shellEntry.js';
 
 import {loadInterfaceXML} from '../misc/fileUtils.js';
 import {wiggle} from '../misc/animationUtils.js';
-
-const LIST_ITEM_ICON_SIZE = 48;
-const WORK_SPINNER_ICON_SIZE = 16;
 
 const REMEMBER_MOUNT_PASSWORD_KEY = 'remember-mount-password';
 
@@ -337,7 +335,7 @@ const ShellMountPasswordDialog = GObject.registerClass({
         this.setInitialKeyFocus(this._passwordEntry);
         ShellEntry.addContextMenu(this._passwordEntry);
 
-        this._workSpinner = new Animation.Spinner(WORK_SPINNER_ICON_SIZE, {
+        this._workSpinner = new Animation.Spinner(Main.smallestIconSize, {
             animate: true,
         });
 
@@ -506,7 +504,7 @@ const ShellProcessesDialog = GObject.registerClass({
                 return;
 
             const listItem = new Dialog.ListSectionItem({
-                icon_actor: app.create_icon_texture(LIST_ITEM_ICON_SIZE),
+                icon_actor: app.create_icon_texture(Main.smallIconSize),
                 title: app.get_name(),
             });
             this._applicationSection.list.add_child(listItem);

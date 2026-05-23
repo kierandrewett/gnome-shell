@@ -29,14 +29,13 @@ import * as CheckBox from './checkBox.js';
 import * as Dialog from './dialog.js';
 import * as GnomeSession from '../misc/gnomeSession.js';
 import * as LoginManager from '../misc/loginManager.js';
+import * as Main from './main.js';
 import * as ModalDialog from './modalDialog.js';
 import * as UserWidget from './userWidget.js';
 
 import {ModalDialogErrors, ModalDialogError} from '../misc/dbusErrors.js';
 
 import {loadInterfaceXML} from '../misc/fileUtils.js';
-
-const _ITEM_ICON_SIZE = 64;
 
 const LOW_BATTERY_THRESHOLD = 30;
 
@@ -580,7 +579,7 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
         if (app && flags & GnomeSession.InhibitFlags.LOGOUT) {
             const [description] = inhibitor.GetReasonSync();
             const listItem = new Dialog.ListSectionItem({
-                icon_actor: app.create_icon_texture(_ITEM_ICON_SIZE),
+                icon_actor: app.create_icon_texture(Main.defaultIconSize),
                 title: app.get_name(),
                 description,
             });
@@ -624,7 +623,7 @@ class EndSessionDialog extends ModalDialog.ModalDialog {
             const nSessions = this._sessions.push(session);
 
             const userAvatar = new UserWidget.Avatar(session.user, {
-                iconSize: _ITEM_ICON_SIZE,
+                iconSize: Main.defaultIconSize,
             });
             userAvatar.update();
 

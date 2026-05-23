@@ -21,8 +21,6 @@ const DialogMode = {
     CONFIRM: 1,
 };
 
-const DIALOG_ICON_SIZE = 96;
-
 const DELAYED_RESET_TIMEOUT = 200;
 
 const AuthenticationDialog = GObject.registerClass({
@@ -69,7 +67,7 @@ const AuthenticationDialog = GObject.registerClass({
         bodyContent.add_child(userBox);
 
         this._userAvatar = new UserWidget.Avatar(this._user, {
-            iconSize: DIALOG_ICON_SIZE,
+            iconSize: Main.defaultIconSize,
         });
         this._userAvatar.x_align = Clutter.ActorAlign.CENTER;
         userBox.add_child(this._userAvatar);

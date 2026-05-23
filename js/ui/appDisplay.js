@@ -2068,13 +2068,6 @@ class FolderGrid extends AppGrid {
             page_halign: Clutter.ActorAlign.CENTER,
             page_valign: Clutter.ActorAlign.CENTER,
         });
-
-        this.setGridModes([
-            {
-                rows: 3,
-                columns: 3,
-            },
-        ]);
     }
 });
 
@@ -2946,6 +2939,8 @@ export const AppIcon = GObject.registerClass({
         iconParams['setSizeManually'] = true;
         this.icon = new IconGrid.BaseIcon(app.get_name(), iconParams);
         this._iconContainer.add_child(this.icon);
+        if (this.icon.label)
+            this.style_class += ' labelled';
 
         this._dot = new St.Widget({
             style_class: 'app-grid-running-dot',
